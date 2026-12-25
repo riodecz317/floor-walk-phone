@@ -457,9 +457,16 @@ async function checkAccess(){
 }
 async function fetchRoster(){
   const sel = ROSTER_COLS.map(c => c[1]).join(",") + ",walk_label,expires_at";
-  const { data, error } = await _sb.from("fw_roster").select(sel).order("full_name");
-  if (error) throw error;
-  if (!data || !data.length) { D = null; R = null; _exp = 0; return 0; }
+  // Supabase/PostgREST returns at most ~1000 rows per request; page through until every row is in.
+  const PAGE = 1000; let from = 0; let data = [];
+  while (true) {
+    const res = await _sb.from("fw_roster").select(sel).order("id").range(from, from + PAGE - 1);
+    if (res.error) throw res.error;
+    const part = res.data || []; if (!part.length) break;
+    data = data.concat(part); from += part.length;
+    if (part.length < PAGE) break;
+  }
+  if (!data.length) { D = null; R = null; _exp = 0; return 0; }
   const rows = data.map(r => ROSTER_COLS.map(c => r[c[1]] == null ? "" : String(r[c[1]])));
   let exp = Infinity; data.forEach(r => { const t = Date.parse(r.expires_at); if (!isNaN(t)) exp = Math.min(exp, t); });
   _exp = isFinite(exp) ? exp : 0; walkLabel = data[0].walk_label || "Floor Walk";
