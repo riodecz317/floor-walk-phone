@@ -76,6 +76,11 @@ dl.kv dd.mono{ font-variant-numeric:tabular-nums; white-space:nowrap; }
 .empty{ text-align:center; color:var(--ink2); padding:18px 8px; }
 .brand{ display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--amber); background:var(--amber-t); padding:2px 8px; border-radius:6px; }
 @media (prefers-reduced-motion: reduce){ *{ transition-duration:.12s !important; transition-property:color,background-color,border-color,opacity !important; } }
+/* round 15: copy, print and screen guard (src/guard.js) */
+.fwg #app{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } .fwg #app input,.fwg #app textarea{ -webkit-user-select:text; user-select:text; }
+#fwgMark{ position:fixed; inset:0; z-index:1500; pointer-events:none; background-repeat:repeat; } #fwgMark[hidden],#fwgCover[hidden]{ display:none; }
+#fwgCover{ position:fixed; inset:0; z-index:3000; width:100%; border:0; background:#F4F1FB; color:#1a1f2b; font:600 16px Inter,Arial,sans-serif; padding:24px; cursor:pointer; }
+@media print{ .fwg body > *{ display:none !important; } .fwg body::before{ content:"Printing is turned off for roster data."; font:16px Arial,sans-serif; } }
 </style>
 </head>
 <body>
@@ -325,17 +330,63 @@ var FWZ = (function () {
   return { crc32: crc32, zip: zip, unzip: unzip };
 })();
 </script>
+<script id="fw-guard">/* FWG: copy, print and screen guard for the phone pages (round 15, 2026-12-28).
+   Blocks copy, cut, paste, drag, long-press menus, text selection and printing while roster data is open; covers the page when it
+   loses focus; and marks every screen with the officer's name and the time.
+   LIMIT: a web page can't stop a phone's own screenshot, screen recording or another camera. The mark makes a leaked picture traceable. */
+var FWG = (function () {
+  "use strict";
+  var opt = null, mark = null, cover = null, last = "";
+  function on() { try { return !!(opt && opt.active()); } catch (e) { return false; } }
+  function allowed(e) { return !on() || (e.target && e.target.closest && e.target.closest("[data-guard-ok]")); }
+  function field(e) { return e.target && e.target.closest && e.target.closest("input,textarea"); }
+  function stop(msg) { return function (e) { if (allowed(e)) return; e.preventDefault(); e.stopPropagation(); if (msg && opt.say) opt.say(msg); }; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function refresh() {
+    var a = on(); document.documentElement.classList.toggle("fwg", a); mark.hidden = !a; if (!a) { cover.hidden = true; last = ""; return; }
+    var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+    var t = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()), who = String(opt.who() || "Unknown officer").slice(0, 40), key = who + t;
+    if (key === last) return; last = key; mark.dataset.text = who + " " + t;
+    var svg = '<svg xmlns="http:\/\/www.w3.org/2000/svg" width="260" height="150"><g transform="rotate(-24 130 75)" fill="#1a1f2b" fill-opacity=".13" font-family="Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle"><text x="130" y="70">' + esc(who) + '</text><text x="130" y="88">' + t + "</text></g></svg>";
+    mark.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg).replace(/'/g, "%27") + '")';
+  }
+  function hide() { if (on()) cover.hidden = false; }
+  function show() { if (!document.hidden) cover.hidden = true; }
+  function init(o) {
+    opt = o;
+    mark = document.createElement("div"); mark.id = "fwgMark"; mark.hidden = true; mark.setAttribute("aria-hidden", "true");
+    cover = document.createElement("button"); cover.id = "fwgCover"; cover.type = "button"; cover.hidden = true; cover.textContent = "Roster hidden. Tap to continue.";
+    document.body.appendChild(mark); document.body.appendChild(cover);
+    var no = "Copying is turned off for roster data";
+    document.addEventListener("copy", stop(no), true); document.addEventListener("cut", stop(no), true);
+    document.addEventListener("paste", stop("Pasting is turned off here"), true); document.addEventListener("drop", stop(), true); document.addEventListener("dragstart", stop(), true);
+    document.addEventListener("beforeinput", function (e) { if (/^insertFrom(Paste|Drop)/.test(e.inputType || "")) stop("Pasting is turned off here")(e); }, true);
+    document.addEventListener("contextmenu", stop(), true);
+    document.addEventListener("selectstart", function (e) { var n = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target; if (on() && !(n && n.closest && n.closest("input,textarea,[data-guard-ok]"))) e.preventDefault(); }, true);
+    addEventListener("keydown", function (e) {
+      if (!on()) return; var k = String(e.key || "").toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === "p" || k === "s")) { e.preventDefault(); if (opt.say) opt.say("Printing and saving are turned off for roster data"); }
+      if (k === "printscreen" || (e.metaKey && e.shiftKey)) hide();
+    }, true);
+    addEventListener("keyup", function (e) { if (on() && e.key === "PrintScreen") { hide(); try { navigator.clipboard.writeText("").catch(function () {}); } catch (x) {} } }, true);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) hide(); else show(); });
+    addEventListener("pagehide", hide); addEventListener("blur", hide); addEventListener("focus", show); cover.addEventListener("click", function () { cover.hidden = true; });
+    new MutationObserver(refresh).observe(document.getElementById("app"), { childList: true }); setInterval(refresh, 5000); refresh();
+  }
+  return { init: init, refresh: refresh };
+})();
+</script>
 <script>
 /* FloorWalk cloud phone app (round 5, 2026-12-26).
    SYNTHETIC-DATA PROTOTYPE on the Rio One Supabase project (jacwuuijkgrpuhpdlcfq). Real HR data must NOT be loaded here.
-   Flow: officer signs in (Supabase Auth) -> RLS lets the compliance role read only non-expired roster rows ->
+   Flow: officer signs in (Supabase Auth) -> RLS returns only unexpired rows in the accounts assigned to them ->
    the roster is cached ENCRYPTED on the device (wiped on expiry) so search works offline -> infractions are inserted
    into fw_infraction (queued locally when offline, flushed when back online). Authorisation is enforced by RLS, never here. */
 "use strict";
 const SUPABASE_URL  = "https:\/\/jacwuuijkgrpuhpdlcfq.supabase.co";   // Rio One project (synthetic prototype only); slashes escaped so proxy rewriters leave it alone
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphY3d1dWlqa2dycHVocGRsY2ZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAwOTAyMjcsImV4cCI6MjEwNTY2NjIyN30.HkIeVrZusS2ymOSFpiJvo31J8DiM5uMz5pFSAXLKovY";
 const DEFAULT_TYPES = ["Mobile Phone at Workstation","Eating or Drinking at Workstation","Unauthorized Website","Away From Desk Without Aux","Sleeping at Workstation","Unauthorized Document or Printout","Tailgating or Badge Misuse","Other"];
-const ROSTER_COLS = [["id","employee_id","Employee ID"],["gid","global_id","Global ID"],["name","full_name","Name"],["account","account","Account"],["department","department","Department"],["subprocess","subprocess","Sub-Process"],["profile","profile","Profile"],["pr","pr","PR"],["sr","sr","SR"],["role","emp_role","Employee Role"],["site","site","Office Site"],["span","span","Span"],["status","status","Status"]];
+const ROSTER_COLS = [["id","employee_id","Employee ID"],["gid","global_id","Global ID"],["name","full_name","Name"],["account","account","Account"],["site","site","Office Site"]];   // round 17: only what identifies someone
 
 const $ = s => document.querySelector(s);
 const h = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -371,12 +422,13 @@ const safeStore = {
 let _sb = null;             // supabase client
 let session = null, user = null, access = null;
 let R = null, D = null;     // roster index + raw { fields, rows, types }
-let _exp = 0;               // expiry (ms)
+let _exp = 0;               // when the roster copy must go (ms): the roster's expiry or the officer's access time, whichever is first
+let _rexp = 0, lastPoll = 0; // the roster's own expiry; last check of the access time (round 16)
 let walkLabel = "";
 let LOGS = [];              // this session's infractions (synced flag)
-let cacheKeys = null;       // FWC keys for the encrypted device cache
 let online = navigator.onLine !== false;
-let UI = { view: "boot", tab: "find", q: "", pick: null, form: null, busy: false, err: "", mode: "in", delArm: null };
+let UI = { view: "boot", tab: "find", q: "", pick: null, form: null, busy: false, err: "", delArm: null };
+let needPw = false;         // round 17: true after a lock or a restart, until the password is entered
 let lastTouch = Date.now(), hiddenAt = 0;
 const IDLE_MS = 5 * 60000, AWAY_MS = 2 * 60000;
 
@@ -385,40 +437,59 @@ const ckey = () => `fwc.${user ? user.id : "anon"}.roster`;
 const skey = () => `fwc.${user ? user.id : "anon"}.salt`;
 function isExpired(){ return _exp > 0 && Date.now() >= _exp; }
 
-/* ---- device cache (encrypted at rest; key derived from the session token) ---- */
-async function ensureCacheKeys(){
-  if (cacheKeys) return cacheKeys;
-  let salt = safeStore.getItem(skey()); if (!salt) { salt = FWC.newSalt(); safeStore.setItem(skey(), salt); }
-  const seed = (session && session.access_token ? session.access_token : "") + "|" + (user ? user.id : "");
-  cacheKeys = await FWC.deriveKeys(seed, salt, 150000);
-  return cacheKeys;
+/* ---- device storage (encrypted at rest, round 14) ----
+   Each phone makes its own AES-256-GCM keys, held in IndexedDB as non-extractable CryptoKeys: the page can use them but can't
+   read them out, and they don't change when the sign-in token does (before, a token refresh made queued logs unreadable).
+   One key for the roster cache (deleted with the roster) and one for the log queue. */
+const te = new TextEncoder(), td = new TextDecoder();
+let _db = null, queueBad = false;
+function idb(){ return _db || (_db = new Promise((res, rej) => { const r = indexedDB.open("fwc-keys", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }).catch(e => { _db = null; throw e; })); }
+async function keyOp(mode, fn){ const db = await idb(); return new Promise((res, rej) => { const t = db.transaction("k", mode), q = fn(t.objectStore("k")); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); }); }
+async function devKey(name, make){
+  let k = await keyOp("readonly", s => s.get(name)); if (k || !make) return k;
+  k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  try { await keyOp("readwrite", s => s.add(k, name)); return k; } catch(e){ return keyOp("readonly", s => s.get(name)); }   // another tab made it first
+}
+async function devSeal(name, meta, text){
+  const k = await devKey(name, true), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(JSON.stringify([name, meta])) }, k, te.encode(text));
+  return JSON.stringify({ v: 2, meta, iv: FWC.b64(iv), ct: FWC.b64(new Uint8Array(ct)) });
+}
+async function devOpen(name, env){
+  const k = await devKey(name, false); if (!k) throw new Error("no key on this phone");
+  return td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: FWC.unb64(env.iv), additionalData: te.encode(JSON.stringify([name, env.meta])) }, k, FWC.unb64(env.ct)));
 }
 async function cacheSaveRoster(){
-  try { const k = await ensureCacheKeys();
-    const env = await FWC.seal(k, "roster-cache", { exp: _exp, walk: walkLabel }, JSON.stringify(D));
-    safeStore.setItem(ckey(), JSON.stringify(env));
-  } catch(e){ /* cache is best-effort */ }
+  try { safeStore.setItem(ckey(), await devSeal(ckey(), { exp: _exp, walk: walkLabel }, JSON.stringify(D))); } catch(e){ /* cache is best-effort */ }
 }
 async function cacheLoadRoster(){
   try { const raw = safeStore.getItem(ckey()); if (!raw) return false;
-    const env = JSON.parse(raw); const k = await ensureCacheKeys();
-    const exp = env.meta && env.meta.exp || 0; if (exp && Date.now() >= exp) { safeStore.removeItem(ckey()); return false; }
-    D = JSON.parse(await FWC.open(k, env)); _exp = exp; walkLabel = env.meta.walk || ""; R = indexRoster(D); return true;
+    const env = JSON.parse(raw), exp = env.meta && env.meta.exp || 0; if (env.v !== 2 || !exp || Date.now() >= exp) { wipeCache(); return false; }
+    D = JSON.parse(await devOpen(ckey(), env)); _exp = exp; walkLabel = env.meta.walk || ""; R = indexRoster(D); return true;
   } catch(e){ return false; }
 }
-function wipeCache(){ try { safeStore.removeItem(ckey()); } catch(e){} }
+function wipeCache(name){ const n = name || ckey(); safeStore.removeItem(n); return keyOp("readwrite", s => s.delete(n)).catch(() => {}); }
+function sweepExpired(){   // on every start, before sign-in: remove any roster copy past its expiry, whoever it belonged to
+  if (!LS_OK) return;
+  Object.keys(localStorage).filter(k => /^fwc\..+\.roster$/.test(k)).forEach(k => { let exp = 0; try { const e = JSON.parse(localStorage.getItem(k)); if (e.v === 2) exp = e.meta.exp; } catch(e){} if (!exp || Date.now() >= exp) wipeCache(k); });
+}
 
 /* ---- queued infractions (encrypted at rest) ---- */
-async function saveQueue(){
-  try { const k = await ensureCacheKeys();
-    const env = await FWC.seal(k, "log-queue", {}, JSON.stringify(LOGS));
-    safeStore.setItem(qkey(), JSON.stringify(env));
-  } catch(e){}
+let _saving = Promise.resolve(true);
+function saveQueue(){   // one write at a time, so an older list can't land on top of a newer one
+  const name = qkey(), text = JSON.stringify(LOGS);   // taken now: sign-out empties LOGS while a write may still be waiting
+  return _saving = _saving.then(async () => { try { safeStore.setItem(name, await devSeal(name, {}, text)); return true; } catch(e){ return false; } });
 }
 async function loadQueue(){
-  try { const raw = safeStore.getItem(qkey()); if (!raw) { LOGS = []; return; }
-    const k = await ensureCacheKeys(); LOGS = JSON.parse(await FWC.open(k, JSON.parse(raw))) || [];
-  } catch(e){ LOGS = []; }
+  queueBad = false; await _saving;
+  const raw = safeStore.getItem(qkey()); if (!raw) return;
+  try { const env = JSON.parse(raw); let txt;
+    if (env.v === 2) txt = await devOpen(qkey(), env);
+    else { const keys = await FWC.deriveKeys((session && session.access_token || "") + "|" + user.id, safeStore.getItem(skey()) || FWC.newSalt(), 150000); txt = await FWC.open(keys, env); }   // queue from before round 14
+    const mem = LOGS;   // read last: logs already in memory win over the stored copy (sign-out empties them)
+    LOGS = (JSON.parse(txt) || []).filter(x => !mem.some(m => m.id === x.id)).concat(mem).filter(x => !x.sent || Date.now() - Date.parse(x.at) < 864e5);   // synced logs leave the phone after a day
+    if (env.v !== 2 && await saveQueue()) safeStore.removeItem(skey());
+  } catch(e){ queueBad = true; safeStore.setItem(qkey() + ".unread", raw); }   // keep the unreadable copy, and say so
 }
 
 /* ---- roster index + search (shared with the offline app) ---- */
@@ -451,43 +522,57 @@ async function refreshSession(){
 }
 async function checkAccess(){
   if (!_sb || !user) { access = null; return null; }
-  try { const { data, error } = await _sb.from("fw_access").select("display_name,is_admin,active").eq("user_id", user.id).maybeSingle();
+  try { const { data, error } = await _sb.from("fw_access").select("display_name,is_admin,active,access_until").eq("user_id", user.id).maybeSingle();
     if (error) throw error; access = data && data.active ? data : null; return access;
   } catch(e){ access = null; return null; }
 }
+const accessMs = a => !a ? 0 : Date.parse(a.access_until || "") || 0;   // same rule for every role: admins and managers walk the floor on timed access too
+const accessOn = a => accessMs(a) > Date.now();
+function setExp(){ const m = Math.min(_rexp || Infinity, accessMs(access)); _exp = isFinite(m) ? m : 0; }
+function endAccess(){ wipeCache(); R = null; D = null; _exp = _rexp = 0; UI.form = null; UI.pick = null; UI.q = ""; UI.view = "ended"; render(); }
+async function logEvent(ev){ try { await _sb.rpc("fw_log_event", { p_event: ev, p_count: null }); } catch(e){} }
+async function pollAccess(){   // about once a minute: an admin can end or extend the time during the walk
+  if (!online || !user || _signing || !["main", "locked"].includes(UI.view) || Date.now() - lastPoll < 55000) return;
+  lastPoll = Date.now(); const id = user.id;
+  try { const { data, error } = await _sb.from("fw_access").select("display_name,is_admin,active,access_until").eq("user_id", id).maybeSingle();
+    if (error || !user || user.id !== id || !["main", "locked"].includes(UI.view)) return;
+    if (!data || !data.active || !accessOn(data)) { access = data && data.active ? data : null; endAccess(); return; }
+    const was = _exp; access = data; if (_rexp) { setExp(); if (_exp !== was && D) await cacheSaveRoster(); }
+  } catch(e){}
+}
 async function fetchRoster(){
-  const sel = ROSTER_COLS.map(c => c[1]).join(",") + ",walk_label,expires_at";
-  // Supabase/PostgREST returns at most ~1000 rows per request; page through until every row is in.
-  const PAGE = 1000; let from = 0; let data = [];
+  // round 18: read through a database function that records who opened the roster; it returns up to 1000 rows a time
+  let data = [], after = 0;
   while (true) {
-    const res = await _sb.from("fw_roster").select(sel).order("id").range(from, from + PAGE - 1);
-    if (res.error) throw res.error;
+    const res = await _sb.rpc("fw_open_roster", { p_after: after }); if (res.error) throw res.error;
     const part = res.data || []; if (!part.length) break;
-    data = data.concat(part); from += part.length;
-    if (part.length < PAGE) break;
+    data = data.concat(part); after = part[part.length - 1].id;
   }
-  if (!data.length) { D = null; R = null; _exp = 0; return 0; }
+  if (!data.length) { D = null; R = null; _exp = 0; wipeCache(); return 0; }
   const rows = data.map(r => ROSTER_COLS.map(c => r[c[1]] == null ? "" : String(r[c[1]])));
   let exp = Infinity; data.forEach(r => { const t = Date.parse(r.expires_at); if (!isNaN(t)) exp = Math.min(exp, t); });
-  _exp = isFinite(exp) ? exp : 0; walkLabel = data[0].walk_label || "Floor Walk";
+  _rexp = isFinite(exp) ? exp : 0; setExp(); walkLabel = data[0].walk_label || "Floor Walk";
   D = { fields: ROSTER_COLS.map(c => ({ k: c[0], label: c[2] })), rows, types: DEFAULT_TYPES, asOf: null };
   R = indexRoster(D); await cacheSaveRoster(); return rows.length;
 }
 async function pushLog(entry){
   if (!_sb || !user) return false;
   try {
+    // the server fills in who logged it; client_id makes a resend of the same log harmless
     const { error } = await _sb.from("fw_infraction").insert({
-      walk_label: walkLabel || entry.walk || null, employee_id: entry.empId || "", infraction_type: entry.type,
-      area: entry.loc || null, notes: entry.note || null, officer_id: user.id,
-      officer_name: (access && access.display_name) || (user && user.email) || null
+      client_id: entry.id, logged_at: entry.at, walk_label: entry.walk || walkLabel || null, employee_id: entry.empId || "", infraction_type: entry.type,
+      area: entry.loc || null, notes: entry.note || null, badge_name: entry.manual ? (entry.name || null) : null, officer_id: user.id
     });
-    if (error) throw error; entry.sent = true; return true;
+    if (error && error.code !== "23505") throw error;   // 23505 = already received
+    entry.sent = true; return true;
   } catch(e){ entry.sent = false; return false; }
 }
+let flushing = false;
 async function flushQueue(){
-  const pend = LOGS.filter(x => !x.sent); if (!pend.length || !online) return;
-  let ok = 0; for (const e of pend) { if (await pushLog(e)) ok++; }
-  if (ok) { await saveQueue(); if (UI.view === "main") render(); toast(`${plural(ok, "log")} synced`); }
+  const pend = LOGS.filter(x => !x.sent); if (flushing || !user || !pend.length || !online) return;
+  flushing = true; let ok = 0;
+  try { for (const e of pend) { if (await pushLog(e)) ok++; } if (ok) await saveQueue(); } finally { flushing = false; }
+  if (ok) { if (UI.view === "ended") render(); else if (UI.view === "main" && !UI.form && (UI.tab === "logs" || !UI.q)) render(); toast(`${plural(ok, "log")} synced`); }
 }
 
 /* ---- screens ---- */
@@ -496,6 +581,7 @@ function render(){
   if (UI.view === "boot") { app.innerHTML = headCard(`<h1>Floor-Walk Roster</h1><div class="sub">Starting…</div>`) + `<div class="card empty">Loading…</div>`; return; }
   if (UI.view === "auth") { app.innerHTML = authScreen(); bindAuth(); return; }
   if (UI.view === "noaccess") { app.innerHTML = noAccessScreen(); bindNoAccess(); return; }
+  if (UI.view === "ended") { app.innerHTML = endedScreen(); bindNoAccess(); return; }
   if (UI.view === "locked") { app.innerHTML = lockedScreen(); bindLocked(); return; }
   app.innerHTML = mainScreen(); bindMain();
 }
@@ -507,41 +593,27 @@ function statusPill(){
   if (_exp) return `<span class="pill ${ms < 3600000 ? "warn" : "ok"}">Expires in ${h(left(ms))}</span>`;
   return `<span class="pill ok">Online</span>`;
 }
-function authScreen(){
-  const signup = UI.mode === "up";
+function authScreen(){   // accounts are made by an admin in Supabase; the phone only signs in (round 17)
   return headCard(`<h1>Floor-Walk Roster</h1><div class="sub"><span class="brand">Prototype · synthetic data</span></div>`) +
-    `<div class="card"><h2>${signup ? "Create Account" : "Sign In"}</h2>
-     <p class="sub">Use your compliance account. Access is granted by the compliance team; others see nothing.</p>
-     ${signup ? `<label class="f" for="nm">Your Name</label><input id="nm" type="text" autocomplete="name" maxlength="80">` : ""}
+    `<div class="card"><h2>Sign In</h2>
+     <p class="sub">Use the account your compliance admin set up for you.</p>
      <label class="f" for="em">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email">
-     <label class="f" for="pw">Password</label><input id="pw" type="password" autocomplete="${signup ? "new-password" : "current-password"}">
-     <button class="btn pri full" id="go" style="margin-top:14px" ${UI.busy ? "disabled" : ""}>${IC.lock}<span>${UI.busy ? "Please wait…" : (signup ? "Create Account" : "Sign In")}</span></button>
+     <label class="f" for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+     <button class="btn pri full" id="go" style="margin-top:14px" ${UI.busy ? "disabled" : ""}>${IC.lock}<span>${UI.busy ? "Please wait…" : "Sign In"}</span></button>
      ${UI.err ? `<div class="msg bad">${h(UI.err)}</div>` : ""}
-     <div style="text-align:center;margin-top:12px"><button class="btn sm" id="swap">${signup ? "I already have an account" : "Create an account"}</button></div>
      ${!online ? `<div class="msg warn">You're offline. Connect to the internet to sign in.</div>` : ""}</div>`;
 }
 function bindAuth(){
   $("#go").addEventListener("click", doAuth);
   $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") doAuth(); });
-  $("#swap").addEventListener("click", () => { UI.mode = UI.mode === "up" ? "in" : "up"; UI.err = ""; render(); });
 }
 async function doAuth(){
-  const em = ($("#em").value || "").trim(), pw = $("#pw").value, signup = UI.mode === "up";
-  const nm = signup && $("#nm") ? ($("#nm").value || "").trim() : "";
-  UI.err = "";
+  const em = ($("#em").value || "").trim(), pw = $("#pw").value; UI.err = "";
   if (!em || !pw) { UI.err = "Enter your email and password."; return render(); }
   UI.busy = true; render();
   try {
-    if (signup) {
-      const { error } = await _sb.auth.signUp({ email: em, password: pw, options: { data: { full_name: nm } } });
-      if (error) throw error;
-      const { error: e2 } = await _sb.auth.signInWithPassword({ email: em, password: pw });
-      if (e2) { UI.busy = false; UI.mode = "in"; UI.err = "Account created. If sign-in is blocked, confirm your email, then sign in."; return render(); }
-    } else {
-      const { error } = await _sb.auth.signInWithPassword({ email: em, password: pw });
-      if (error) throw error;
-    }
-    UI.busy = false; await afterSignIn();
+    const { error } = await _sb.auth.signInWithPassword({ email: em, password: pw }); if (error) throw error;
+    needPw = false; UI.busy = false; await logEvent("Signed In on Phone"); await afterSignIn();
   } catch(e){ UI.busy = false; UI.err = (e && e.message) || "Sign-in failed."; render(); }
 }
 function noAccessScreen(){
@@ -551,35 +623,58 @@ function noAccessScreen(){
      <button class="btn full" id="recheck" style="margin-top:12px">${IC.sync}<span>Check Again</span></button>
      <button class="btn full danger" id="out" style="margin-top:8px">${IC.out}<span>Sign Out</span></button></div>`;
 }
+function endedScreen(){
+  const unsent = LOGS.filter(x => !x.sent).length;
+  return headCard(`<div class="row"><h1 class="sp">Floor Walk</h1><span class="pill mut">Access Off</span></div><div class="sub">${h((access && access.display_name) || (user && user.email) || "")}</div>`) +
+    `<div class="card"><h2>Your Access Time Is Off</h2>
+     <p class="sub">There is no roster on this phone. Ask an admin to start your access time, then check again.</p>
+     ${unsent ? `<div class="msg warn">${plural(unsent, "log")} still waiting to send. Keep this page open and online until ${unsent === 1 ? "it's" : "they're"} sent.</div>` : LOGS.length ? `<div class="msg ok">All your logs have been sent.</div>` : ""}
+     <button class="btn pri full" id="recheck" style="margin-top:12px">${IC.sync}<span>Check Again</span></button>
+     <button class="btn full danger" id="out" style="margin-top:8px">${IC.out}<span>Sign Out</span></button></div>`;
+}
 function bindNoAccess(){
   $("#recheck").addEventListener("click", afterSignIn);
   $("#out").addEventListener("click", signOut);
 }
 function lockedScreen(){
-  return headCard(`<div class="row"><h1 class="sp">Floor Walk</h1><span class="pill mut">Locked</span></div>`) +
-    `<div class="card"><h2>Locked</h2><p class="sub">The roster was hidden after a pause. Tap to resume.</p>
-     <button class="btn pri full" id="resume" style="margin-top:12px">${IC.lock}<span>Resume</span></button>
+  return headCard(`<div class="row"><h1 class="sp">Floor Walk</h1><span class="pill mut">Locked</span></div><div class="sub">${h((access && access.display_name) || (user && user.email) || "")}</div>`) +
+    `<div class="card"><h2>Locked</h2><p class="sub">Enter your account password to continue.</p>
+     <input type="text" autocomplete="username" value="${h(user && user.email || "")}" hidden aria-hidden="true" tabindex="-1">
+     <label class="f" for="lkPw">Password</label><input id="lkPw" type="password" autocomplete="current-password">
+     <button class="btn pri full" id="resume" style="margin-top:12px" ${UI.busy ? "disabled" : ""}>${IC.lock}<span>${UI.busy ? "Please wait…" : "Unlock"}</span></button>
+     ${UI.err ? `<div class="msg bad">${h(UI.err)}</div>` : ""}
+     ${!online ? `<div class="msg warn">You're offline. Unlocking needs a connection. Logs you saved are kept on this phone.</div>` : ""}
      <button class="btn full danger" id="out" style="margin-top:8px">${IC.out}<span>Sign Out</span></button></div>`;
 }
 function bindLocked(){
-  $("#resume").addEventListener("click", () => { UI.view = "main"; lastTouch = Date.now(); afterSignIn(); });
-  $("#out").addEventListener("click", signOut);
+  $("#resume").addEventListener("click", unlock); $("#out").addEventListener("click", signOut);
+  $("#lkPw").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
+}
+async function unlock(){   // the server checks the password; nothing about it is kept on the phone
+  if (UI.busy) return; const pw = $("#lkPw").value; UI.err = "";
+  if (!pw) UI.err = "Enter your password."; else if (!online) UI.err = "Connect to the internet to unlock.";
+  if (UI.err) return render();
+  UI.busy = true; render();
+  try { const { error } = await _sb.auth.signInWithPassword({ email: user.email, password: pw }); if (error) throw error; needPw = false; lastTouch = Date.now(); }
+  catch(e){ UI.err = (e && e.message) || "Couldn't unlock."; }
+  UI.busy = false; if (needPw) return render(); await logEvent("Phone Unlocked"); await afterSignIn();
 }
 function mainScreen(){
   const unsent = LOGS.filter(x => !x.sent).length, exp = isExpired();
   let top = `<div class="row" style="flex-wrap:nowrap"><h1 class="sp" style="min-width:0">Floor Walk</h1>${statusPill()}<button class="btn sm" id="out" aria-label="Sign out">${IC.out}<span>Out</span></button></div>
     <div class="sub">${h(walkLabel || "")}${access && access.display_name ? " · " + h(access.display_name) : (user ? " · " + h(user.email) : "")}<span class="brand" style="margin-left:6px">Synthetic</span></div>`;
-  top += exp ? `<div class="msg warn">This roster has expired. Only your logs are shown.</div>`
+  top += exp ? `<div class="msg warn">This roster has expired. Only your logs are shown.<br><button class="btn sm" id="refetch" style="margin-top:8px">${IC.sync}<span>Check for a New Roster</span></button></div>`
     : `<div class="tabs" role="tablist"><button role="tab" id="tFind" aria-selected="${UI.tab === "find"}">Find Employee</button><button role="tab" id="tLogs" aria-selected="${UI.tab === "logs"}">Logs · ${LOGS.length}${unsent ? ` (${unsent} Queued)` : ""}</button></div>`;
   const body = exp || UI.tab === "logs" ? logsView() : UI.form ? formView() : UI.pick != null ? detailView() : findView();
+  if (queueBad) top += `<div class="msg bad">Some logs saved earlier on this phone couldn't be read. Check with your admin whether they arrived.</div>`;
   return headCard(top) + body;
 }
 function findView(){
-  if (!R) return `<div class="card empty">No roster is loaded.<br><button class="btn" id="refetch" style="margin-top:10px">${IC.sync}<span>Load Roster</span></button></div>`;
+  if (!R) return `<div class="card empty">No roster is available for your accounts. Ask your admin whether one is uploaded and which accounts are assigned to you.<br><button class="btn" id="refetch" style="margin-top:10px">${IC.sync}<span>Load Roster</span></button></div>`;
   const r = UI.q ? search(UI.q) : null;
   let s = `<div class="card"><label class="f" for="q" style="margin-top:0">Search by Name, Employee ID or Global ID</label>
     <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${h(UI.q)}" placeholder="e.g. Reyes or SG09…">
-    <p class="hint">${plural(R.d.rows.length, "employee")} on this roster.${online ? "" : " Showing the cached copy (offline)."}</p></div><div id="results">`;
+    <p class="hint">${plural(R.d.rows.length, "employee")} in your accounts.${online ? "" : " Showing the cached copy (offline)."}</p></div><div id="results">`;
   s += resultsHtml(r) + `</div>`;
   return s;
 }
@@ -587,7 +682,7 @@ function resultsHtml(r){
   if (!r) return `<div class="empty">Type at least part of a name or ID.</div>`;
   if (!r.total) return `<div class="card empty">No one on this roster matches “${h(UI.q)}”.<br><button class="btn" id="manual" style="margin-top:10px">${IC.plus}<span>Log Someone Not on the List</span></button></div>`;
   let s = r.list.map(i => { const row = R.d.rows[i];
-    return `<button class="res" data-i="${i}"><div class="nm">${nb(row[R.iN] || "(blank)")}</div><div class="ids">${h(row[R.iId])}${R.iG >= 0 && row[R.iG] ? " · " + h(row[R.iG]) : ""}</div><div class="ln">${h([val(row, "account"), val(row, "role")].filter(Boolean).join(" · "))}</div></button>`; }).join("");
+    return `<button class="res" data-i="${i}"><div class="nm">${nb(row[R.iN] || "(blank)")}</div><div class="ids">${h(row[R.iId])}${R.iG >= 0 && row[R.iG] ? " · " + h(row[R.iG]) : ""}</div><div class="ln">${h([val(row, "account"), val(row, "site")].filter(Boolean).join(" · "))}</div></button>`; }).join("");
   if (r.total > r.list.length) s += `<p class="hint" style="text-align:center">Showing ${r.list.length} of ${r.total.toLocaleString("en-US")}. Type more to narrow it down.</p>`;
   s += `<div style="text-align:center;margin-top:6px"><button class="btn sm" id="manual">${IC.plus}<span>Log Someone Not on the List</span></button></div>`;
   return s;
@@ -660,24 +755,28 @@ async function saveLog(){
   const empId = row ? String(row[R.iId] || "") : f.mId;
   const name  = row ? String(row[R.iN] || "") : f.mName;
   const entry = { id: uid(), at: new Date().toISOString(), empId, name, manual: !row, type: f.type, loc: f.loc, note: f.note, walk: walkLabel, sent: false };
-  LOGS.push(entry); safeStore.setItem("fwc.loc", f.loc); await saveQueue();
+  LOGS.push(entry); safeStore.setItem("fwc.loc", f.loc); const kept = await saveQueue();
   UI.form = null; UI.pick = null; UI.q = ""; render();
-  if (online) { const ok = await pushLog(entry); await saveQueue(); render(); toast(ok ? "Infraction logged and synced" : "Logged — queued (couldn't reach server)"); }
-  else toast("Infraction logged — queued (offline)");
+  if (online) { const ok = await pushLog(entry); await saveQueue(); render(); toast(ok ? "Infraction logged and synced" : kept ? "Logged and queued: couldn't reach the server" : "Not synced or saved on this phone. Keep this page open."); }
+  else toast(kept ? "Infraction logged and queued (offline)" : "This phone couldn't save the log. Keep this page open until you're online.");
   const q = $("#q"); if (q) q.focus({ preventScroll: true });
 }
 
 /* ---- flow ---- */
-async function afterSignIn(){
+let _signing = null;
+function afterSignIn(){ return _signing || (_signing = loadSession().finally(() => { _signing = null; })); }   // one at a time: two overlapping runs could drop a log
+async function loadSession(){
   UI.view = "boot"; render();
   await refreshSession();
   if (!user) { UI.view = "auth"; return render(); }
-  await ensureCacheKeys(); await loadQueue();
+  await loadQueue();
+  if (needPw) { UI.view = "locked"; render(); flushQueue(); return; }   // logs still go out while locked; the roster stays closed
   const acc = await checkAccess();
   if (!acc) {
     if (!online) { if (await cacheLoadRoster()) { UI.view = "main"; UI.tab = "find"; return render(); } }
     UI.view = "noaccess"; return render();
   }
+  if (!accessOn(acc)) { endAccess(); flushQueue(); return; }
   try {
     if (online) { await fetchRoster(); }
     else { await cacheLoadRoster(); }
@@ -686,22 +785,28 @@ async function afterSignIn(){
   flushQueue();
 }
 async function signOut(){
+  if (_signing) await _signing.catch(() => {});
+  if (user && online) await logEvent("Signed Out on Phone");
   try { await _sb.auth.signOut(); } catch(e){}
-  wipeCache(); R = null; D = null; session = null; user = null; access = null; cacheKeys = null; LOGS = [];
-  UI = { view: "auth", tab: "find", q: "", pick: null, form: null, busy: false, err: "", mode: "in", delArm: null };
+  wipeCache(); R = null; D = null; session = null; user = null; access = null; LOGS = [];
+  UI = { view: "auth", tab: "find", q: "", pick: null, form: null, busy: false, err: "", delArm: null }; needPw = false;
   render();
 }
-function lockNow(){ if (UI.view !== "main") return; R = null; D = null; UI.view = "locked"; UI.pick = null; UI.form = null; render(); }
+function lockNow(){ if (UI.view !== "main") return; R = null; D = null; needPw = true; UI.err = ""; UI.view = "locked"; UI.pick = null; UI.form = null; render(); }
 
 /* ---- timers / connectivity ---- */
 function tick(){
+  if (isExpired() && user && safeStore.getItem(ckey())) wipeCache();   // also while the screen is locked
+  flushQueue();
+  if (["main", "locked"].includes(UI.view) && access && !accessOn(access)) { endAccess(); toast("Your access time has ended"); return; }
+  pollAccess();
   if (UI.view !== "main") return;
-  if (isExpired() && R) { R = null; D = null; wipeCache(); render(); toast("The roster has expired"); return; }
+  if (isExpired() && R) { R = null; D = null; UI.form = null; UI.pick = null; render(); toast("The roster has expired"); return; }
   if (Date.now() - lastTouch > IDLE_MS) { lockNow(); return; }
   const p = document.querySelector(".head .pill"); if (p) p.outerHTML = statusPill();
 }
 ["pointerdown","keydown","touchstart","input"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
-addEventListener("online", () => { online = true; if (UI.view === "main") render(); flushQueue(); });
+addEventListener("online", () => { online = true; if (["main", "locked"].includes(UI.view) && !UI.busy && !UI.form) render(); flushQueue(); });
 addEventListener("offline", () => { online = false; if (UI.view === "main") render(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
@@ -710,9 +815,10 @@ document.addEventListener("visibilitychange", () => {
 });
 async function init(){
   $("#nojs").hidden = true; $("#nojs").style.display = "none"; $("#app").hidden = false;
+  FWG.init({ active: () => UI.view === "main", who: () => (access && access.display_name) || (user && user.email), say: toast });
   initSB();
   if (!_sb) { UI.view = "auth"; UI.err = "The sign-in library didn't load. Ask for the current link."; render(); return; }
-  await afterSignIn();
+  sweepExpired(); needPw = true; await afterSignIn(); if (!user) needPw = false;   // reopening the page doesn't skip the lock
   setInterval(tick, 15000);
 }
 window.FW_READY = () => true;   // start-up probe marker
