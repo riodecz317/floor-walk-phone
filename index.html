@@ -115,6 +115,12 @@ dl.kv{ display:grid; grid-template-columns:minmax(96px,34%) 1fr; gap:4px 12px; m
 .empty{ text-align:center; color:var(--ink2); padding:18px 16px; }
 .brand{ display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--amber); background:var(--amber-t); padding:2px 8px; border-radius:6px; }
 @media (prefers-reduced-motion: reduce){ *{ transition-duration:.12s !important; transition-property:color,background-color,border-color,opacity !important; } }
+/* round 35: photos, dashboard filter */
+.seg.s3{ grid-template-columns:repeat(3,1fr); } .phs{ list-style:none; margin:10px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:10px; } .phs img{ display:block; width:100%; height:120px; object-fit:cover; border-radius:12px; border:1px solid var(--line); margin-bottom:6px; } .phs .btn{ width:100%; }
+label.phb{ cursor:pointer; } .phb:focus-within{ outline:2px solid var(--accent); outline-offset:2px; } .mkc{ display:block; max-width:100%; max-height:min(56vh,560px); margin:0 auto; border-radius:12px; touch-action:none; cursor:crosshair; } .lnk:disabled{ opacity:.5; }
+.fd summary{ min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:600; color:var(--accent); cursor:pointer; } .fd summary::after{ content:""; width:7px; height:7px; margin:0 4px 3px auto; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); } .fd[open] summary::after{ transform:rotate(225deg); margin-bottom:-3px; } .fd summary::-webkit-details-marker{ display:none; }
+.fd fieldset{ min-width:0; min-inline-size:0; } .fd label > span{ min-width:0; overflow-wrap:anywhere; } .fd:not([open]) fieldset{ display:none; }
+.chs{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; } .chp{ display:inline-flex; align-items:center; gap:8px; min-height:44px; max-width:100%; padding:4px 12px; border:0; border-radius:14px; background:var(--accent-t); color:var(--ink); font-size:13px; text-align:left; cursor:pointer; } .chp b{ font-size:16px; font-weight:600; }
 /* round 15: copy, print and screen guard (src/guard.js) */
 .seg{ display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border-radius:14px; background:#E6EBF2; margin-bottom:12px; } .seg button{ min-height:44px; border:0; border-radius:11px; background:transparent; color:var(--ink2); font-size:14px; font-weight:600; cursor:pointer; } .seg [aria-pressed=true]{ background:#fff; color:var(--accent); }
 .bars{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:10px; } .bars li{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; font-size:14px; } .bars b{ font-weight:600; font-variant-numeric:tabular-nums; } .bars i{ grid-column:1 / -1; height:6px; border-radius:3px; background:var(--soft); overflow:hidden; } .bars i::before{ content:""; display:block; height:100%; width:var(--w); border-radius:3px; background:var(--accent); } .dh{ display:flex; gap:12px; align-items:baseline; } .dh h2{ flex:1; margin:0; } .dh b{ font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; } .tl.st{ cursor:default; } .pmenu .btn{ justify-content:flex-start; margin-top:8px; }
@@ -429,7 +435,8 @@ var FWG = (function () {
 const SUPABASE_URL  = "https:\/\/jacwuuijkgrpuhpdlcfq.supabase.co";   // Rio One project (live since 2026-12-28); slashes escaped so proxy rewriters leave it alone
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphY3d1dWlqa2dycHVocGRsY2ZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAwOTAyMjcsImV4cCI6MjEwNTY2NjIyN30.HkIeVrZusS2ymOSFpiJvo31J8DiM5uMz5pFSAXLKovY";
 const DEFAULT_TYPES = ["Mobile Phone at Workstation","Eating or Drinking at Workstation","Unauthorized Website","Away From Desk Without Aux","Sleeping at Workstation","Unauthorized Document or Printout","Tailgating or Badge Misuse","Other"];
-const ROSTER_COLS = [["id","employee_id","Employee ID"],["gid","global_id","Global ID"],["name","full_name","Name"],["account","account","Account"],["site","site","Office Site"]];   // round 17: only what identifies someone
+const ROSTER_COLS = [["id","employee_id","Employee ID"],["gid","global_id","Global ID"],["name","full_name","Name"],["account","account","Account"],["site","site","Office Site"],["sub","subprocess","Sub-Process"],["cap","clinical_capability","Clinical Capability"],["profile","profile","Profile"]];   // round 17: only what identifies someone; round 35 (user): plus sub-process, capability and profile
+const NEWF = ["sub", "cap", "profile"];   // an older server doesn't send these: then they aren't shown
 
 const $ = s => document.querySelector(s);
 const h = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -450,6 +457,7 @@ const IC = {
   note: '<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.500h10v7L9.500 13.500H3z"/><path d="M13 9.500H9.500v4M5.500 5.500h5M5.500 8h3"/></svg>',
   stat: '<svg class="ic" viewBox="0 0 16 16"><path d="M2 2v12h12M5.500 11V8M8.500 11V4.500M11.500 11V6.500"/></svg>',
   minus: '<svg class="ic" viewBox="0 0 16 16"><path d="M4 8h8"/></svg>',
+  cam: '<svg class="ic" viewBox="0 0 16 16"><path d="M2 5.500A1.500 1.500 0 0 1 3.500 4H5l1-1.500h4L11 4h1.500A1.500 1.500 0 0 1 14 5.500v6a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 11.500z"/><circle cx="8" cy="8.300" r="2.400"/></svg>',
   trash: '<svg class="ic" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>'
 };
 const plural = (n, w, p) => `${n.toLocaleString("en-US")} ${n === 1 ? w : (p || w + "s")}`;
@@ -480,7 +488,7 @@ let _rexp = 0, lastPoll = 0; // the roster's own expiry; last check of the acces
 let walkLabel = "";
 let LOGS = [];              // this session's infractions (synced flag)
 let online = navigator.onLine !== false;
-const newUI = view => ({ view, tab: "find", q: "", form: null, note: null, acct: false, ask: null, from: null, more: false, busy: false, err: "", em: "", loadErr: false, delArm: null });
+const newUI = view => ({ view, tab: "find", q: "", form: null, note: null, acct: false, ask: null, from: null, more: false, busy: false, err: "", em: "", loadErr: false, delArm: null, mark: null, re: false });
 let UI = newUI("boot"), warnAt = 0;
 let needPw = false;         // round 17: true after a lock or a restart, until the password is entered
 let lastTouch = Date.now(), hiddenAt = 0;
@@ -568,7 +576,7 @@ function search(q){
 const val = (row, k) => { const i = R.F.findIndex(f => f.k === k); return i < 0 ? "" : row[i]; };
 
 /* ---- Supabase ---- */
-function timedFetch(u, o){ if (o && o.signal) return fetch(u, o); const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); }   // weak signal: give up after 15 s and offer Try Again
+function timedFetch(u, o){ if (o && o.signal) return fetch(u, o); const c = new AbortController(), t = setTimeout(() => c.abort(), o && typeof o.body === "string" && o.body.length > 1e5 ? 60000 : 15000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); }   // weak signal: give up after 15 s and offer Try Again
 function initSB(){ try { _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true, storage: safeStore, storageKey: "fwc-auth" }, global: { fetch: timedFetch } }); } catch(e){ _sb = null; } }
 async function refreshSession(){
   if (!_sb) return null;
@@ -581,6 +589,9 @@ async function checkAccess(){
     if (error) throw error; access = data && data.active ? data : null; return access;
   } catch(e){ access = null; return { failed: true }; }   // not an answer about the account
 }
+/* what the server allows (round 35): kept so an offline start knows it too. Photos stay off until an admin turns them on */
+let FEAT = { photos: false }; try { FEAT = { photos: !!JSON.parse(safeStore.getItem("fwc.feat") || "{}").photos }; } catch(e){}
+async function loadFeat(){ if (!_sb || !online) return; try { const r = await _sb.rpc("fw_features"); if (r.error) { if (/PGRST202|fw_features/.test((r.error.code || "") + (r.error.message || ""))) FEAT = { photos: false }; } else FEAT = { photos: !!(r.data && r.data.photos) }; safeStore.setItem("fwc.feat", JSON.stringify(FEAT)); } catch(e){} }
 const accessMs = a => !a ? 0 : Date.parse(a.access_until || "") || 0;   // same rule for every role: admins and managers walk the floor on timed access too
 const accessOn = a => accessMs(a) > Date.now();
 function setExp(){ const m = Math.min(_rexp || Infinity, accessMs(access)); _exp = isFinite(m) ? m : 0; }
@@ -609,22 +620,56 @@ async function fetchRoster(){
     data = data.concat(part); after = part[part.length - 1].id;
   }
   if (!data.length) { D = null; R = null; _exp = 0; wipeCache(); return 0; }
-  const rows = data.map(r => ROSTER_COLS.map(c => r[c[1]] == null ? "" : String(r[c[1]])));
+  const COL = ROSTER_COLS.filter(c => !NEWF.includes(c[0]) || data.some(r => r[c[1]])), rows = data.map(r => COL.map(c => r[c[1]] == null ? "" : String(r[c[1]])));
   let exp = Infinity; data.forEach(r => { const t = Date.parse(r.expires_at); if (!isNaN(t)) exp = Math.min(exp, t); });
   _rexp = isFinite(exp) ? exp : 0; setExp(); walkLabel = data[0].walk_label || "Floor Walk";
-  D = { fields: ROSTER_COLS.map(c => ({ k: c[0], label: c[2] })), rows, types: DEFAULT_TYPES, asOf: null };
+  D = { fields: COL.map(c => ({ k: c[0], label: c[2] })), rows, types: DEFAULT_TYPES, asOf: null };
   R = indexRoster(D); await cacheSaveRoster(); return rows.length;
 }
-async function pushLog(entry){
+/* round 35: get the current roster and access time without reloading the page. If it fails, the list on screen stays */
+function refreshRoster(){ if (_signing || !user || UI.view !== "main") return; if (!online) return toast("Refreshing needs a connection"); return _signing = reRoster().finally(() => { _signing = null; if (UI.view === "main") { renderPage(); const b = $("#rosRe"); if (b) b.focus({ preventScroll: true }); } }); }
+async function reRoster(){
+  const id = user.id; UI.re = true; renderPage(); let msg = "";
+  try { const { data, error } = await _sb.from("fw_access").select("display_name,is_admin,active,access_until").eq("user_id", id).maybeSingle(); if (error) throw error; lastPoll = Date.now();
+    access = data && data.active ? data : null;
+    if (!accessOn(access)) { UI.re = false; endAccess(); toast("Your access time has ended"); return; }
+    await loadFeat(); const n = await fetchRoster(); SM.at = 0; msg = n ? `Roster refreshed: ${plural(n, "employee")}` : "No roster is available for your accounts now";
+  } catch(e){ msg = R ? "Couldn't refresh. Your current list is still here." : "Couldn't load the roster. Try again."; }
+  UI.re = false; if (UI.view !== "main") { R = null; D = null; return; }   // locked meanwhile: the roster stays closed
+  toast(msg);
+}
+const reBtn = () => `<button class="btn full" id="rosRe" style="margin-top:12px" ${UI.re || !online ? "disabled" : ""}>${IC.sync}<span>${UI.re ? "Refreshing…" : "Refresh Roster"}</span></button>`;
+
+/* ---- photos (round 35). On the phone they are encrypted like the log queue, and deleted as soon as the server has the log ---- */
+const PHM = new Map(), pkey = () => `fwc.${user ? user.id : "anon"}.photos`, PUSH = new Map(); let _pdb = null;   // PHM: this session's unsent photos
+function pdb(){ return _pdb || (_pdb = new Promise((res, rej) => { const r = indexedDB.open("fwc-photos", 1); r.onupgradeneeded = () => r.result.createObjectStore("p"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }).catch(e => { _pdb = null; throw e; })); }
+async function phOp(mode, fn){ const db = await pdb(); return new Promise((res, rej) => { const t = db.transaction("p", mode), q = fn(t.objectStore("p")); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error || new Error("storage failed")); }); }
+async function phKeep(id, data){ PHM.set(id, data); try { const env = await devSeal(pkey(), { id }, data), own = pkey(); await phOp("readwrite", s => s.put({ own, t: Date.now(), env }, id)); return true; } catch(e){ return false; } }
+async function phRead(id){ if (PHM.has(id)) return PHM.get(id); const x = await phOp("readonly", s => s.get(id)); return x ? devOpen(x.own, JSON.parse(x.env)) : null; }
+async function phDrop(ids){ for (const id of ids || []) { PHM.delete(id); try { await phOp("readwrite", s => s.delete(id)); } catch(e){} } }
+async function phSweep(){   // photos whose log is gone; a day's grace, because another tab may still be saving its log
+  try { const own = pkey(), use = new Set(LOGS.flatMap(x => x.sent ? [] : x.photos || [])), [ks, vs] = [await phOp("readonly", s => s.getAllKeys()), await phOp("readonly", s => s.getAll())]; await phDrop(ks.filter((k, i) => vs[i].own === own && !use.has(k) && Date.now() - vs[i].t > 864e5)); } catch(e){}
+}
+async function sendPhotos(entry){   // before the log itself, so a log that has arrived is complete. A refused photo never holds back the log
+  for (const id of entry.photos || []) { if ((entry.phDone || []).includes(id)) continue;
+    let data = null; try { data = await phRead(id); } catch(e){ data = null; }
+    if (!data) { entry.phLost = (entry.phLost || 0) + 1; } else { const { error } = await _sb.rpc("fw_add_photo", { p_id: id, p_log: entry.id, p_data: data });
+      if (error) { if (/^(P0001|23|PGRST202)/.test(error.code || "")) entry.phLost = (entry.phLost || 0) + 1; else throw error; } }
+    entry.phDone = (entry.phDone || []).concat(id); }
+}
+function pushLog(e){ if (PUSH.has(e.id)) return PUSH.get(e.id); const p = sendLog(e).finally(() => PUSH.delete(e.id)); PUSH.set(e.id, p); return p; }   // one send at a time for each log
+async function sendLog(entry){
   if (!_sb || !user) return false;
   try {
+    await sendPhotos(entry);
     // the server fills in who logged it; client_id makes a resend of the same log harmless
     const { error } = await _sb.from("fw_infraction").insert({
       client_id: entry.id, logged_at: entry.at, walk_label: entry.walk || walkLabel || null, employee_id: entry.empId || "", infraction_type: entry.type,
       area: entry.loc || null, notes: entry.note || null, badge_name: entry.manual ? (entry.name || null) : null, officer_id: user.id
     });
     if (error && error.code !== "23505") throw error;   // 23505 = already received
-    entry.sent = true; return true;
+    entry.sent = true; if (entry.photos && entry.photos.length) { if (await saveQueue()) await phDrop(entry.photos); if (entry.phLost) toast(`Log sent, but ${plural(entry.phLost, "photo")} couldn't be sent`); } SM.at = 0; if (inApp() && UI.tab === "dash") loadSum(true);
+    return true;
   } catch(e){ entry.sent = false; return false; }
 }
 let flushing = false;
@@ -649,14 +694,14 @@ function renderPage(){
   pg.innerHTML = UI.view === "boot" ? headCard(`<h1 id="hd" tabindex="-1">Floor Walk</h1>`) + `<div class="card empty" role="status">Loading…</div>`
     : UI.view === "auth" ? authScreen() : UI.view === "noaccess" ? noAccessScreen() : UI.view === "neterr" ? netErrScreen() : UI.view === "locked" ? lockedScreen() : appScreen();
   pg.classList.toggle("auth", !inApp()); bindPage(); paintNav(); FWG.refresh(); lastKey = key;
-  if (act && document.getElementById(act)) document.getElementById(act).focus({ preventScroll: true });
+  if (act && document.getElementById(act)) { const e = document.getElementById(act); e.focus({ preventScroll: true }); if (act === "q") e.setSelectionRange(e.value.length, e.value.length); }
   if (!same) { scrollTo(0, 0); const e = $("#hd"); if (e && !UI.form) e.focus({ preventScroll: true }); } else if (scrollY !== y) scrollTo(0, y);
 }
 function patch(){   // after a background event: refresh the small status parts only
   const net = $("#net"); if (net) net.innerHTML = netMsg();
   if (!inApp()) return;
   $("#pills").innerHTML = pills(); $("#ban").innerHTML = banner(); paintNav(); if ($("#cnt")) $("#cnt").textContent = countTxt();
-  if (UI.tab === "logs" || (UI.tab === "dash" && !SM.data) || (UI.tab === "find" && UI.view === "ended")) renderPage();
+  if (UI.tab === "logs" || (UI.tab === "dash" && !SM.data && document.activeElement !== $("#q")) || (UI.tab === "find" && UI.view === "ended")) renderPage();
 }
 function paintNav(){
   const n = unsentN(); $("#nav").hidden = !inApp(); document.body.classList.toggle("has-nav", inApp());
@@ -667,7 +712,7 @@ function goTab(t){ if (UI.tab === t) return scrollTo(0, 0); UI.tab = t; UI.delAr
 /* phone Back: closes what is open, then returns to Find, before it leaves the page. Nothing about a person goes in the history. */
 function arm(){ if (!armed) { try { history.pushState({ fw: 1 }, ""); armed = true; } catch(e){} } }
 addEventListener("popstate", () => { armed = false;
-  if (UI.ask) { UI.ask = null; renderSheet(); if (UI.form) arm(); } else if (UI.form) { closeForm(); if (UI.form) arm(); } else if (UI.note) { closeNote(); if (UI.note) arm(); } else if (UI.acct) { UI.acct = false; renderSheet(); }
+  if (UI.ask) { UI.ask = null; renderSheet(); if (UI.form) arm(); } else if (UI.mark) { UI.mark = null; renderSheet(); arm(); } else if (UI.form) { closeForm(); if (UI.form) arm(); } else if (UI.note) { closeNote(); if (UI.note) arm(); } else if (UI.acct) { UI.acct = false; renderSheet(); }
   else if (inApp() && UI.tab !== "find") { UI.tab = "find"; renderPage(); } });
 
 function headCard(inner){ return `<div class="head-strip"></div><header class="card head">${inner}</header>`; }
@@ -755,11 +800,11 @@ function findView(){
   if (!R) return `<div class="card empty">${UI.loadErr ? "Couldn't load the roster. This is usually a weak signal." : "No roster is available for your accounts. Ask your admin whether one is uploaded and which accounts are assigned to you."}${twoBtns(UI.loadErr ? "Try Again" : "Load Roster")}</div>`;
   return `<div class="card"><label class="f" for="q" style="margin-top:0">Name, Employee ID or Global ID</label>
     <input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${h(UI.q)}" placeholder="e.g. Reyes or SG09…">
-    <p class="hint" id="cnt">${h(countTxt())}</p></div><div id="results" aria-live="polite">${resultsHtml()}</div>`;
+    <p class="hint" id="cnt">${h(countTxt())}</p>${reBtn()}</div><div id="results" aria-live="polite">${resultsHtml()}</div>`;
 }
 function resultsHtml(){
   const r = UI.q.trim() ? search(UI.q) : null, man = `<button class="btn full" id="manual">${IC.plus}<span>Log Someone Not on the List</span></button>`;
-  if (!r) return `<div class="card hero"><div class="bub" aria-hidden="true">${IC.find}</div><h2>Who Did You See?</h2><p class="sub">Type part of a name or ID above, then tap the person to log an infraction.</p><div style="margin-top:14px">${man}</div></div>`;
+  if (!r && UI.tab === "dash") return man; if (!r) return `<div class="card hero"><div class="bub" aria-hidden="true">${IC.find}</div><h2>Who Did You See?</h2><p class="sub">Type part of a name or ID above, then tap the person to log an infraction.</p><div style="margin-top:14px">${man}</div></div>`;
   if (!r.total) return `<div class="card empty">No one on this roster matches “${h(UI.q)}”.<div style="margin-top:12px">${man}</div></div>`;
   const n = Math.min(r.list.length, UI.more ? 40 : 20);
   return `<ul class="list">${r.list.slice(0, n).map(i => { const row = R.d.rows[i];
@@ -773,7 +818,7 @@ function logsView(){
   if (!LOGS.length) return s + `<div class="card empty">No logs yet. Logs you save during a walk show here for a day.</div>`;
   if (!names) s += `<p class="hint pad">Names are hidden while your access time is off.</p>`;
   return s + `<ul class="list">${LOGS.slice().sort((a, b) => (a.sent ? 1 : 0) - (b.sent ? 1 : 0) || (a.at < b.at ? 1 : -1)).map(x => `<li class="log"><div class="row nowrap"><span class="w sp">${h(x.type)}</span>${x.sent ? `<span class="pill ok">Sent</span>` : `<span class="pill warn">Waiting</span>`}</div>
-    ${names ? `<div class="x">${h(x.name || "(no name)")} · ${h(x.empId || "(no ID)")}${x.manual ? " · not on roster" : ""}</div>` : ""}<div class="t">${h(fmtTime(x.at))}${x.loc ? " · " + h(x.loc) : ""}</div>${names && x.note ? `<div class="n">${h(x.note)}</div>` : ""}
+    ${names ? `<div class="x">${h(x.name || "(no name)")} · ${h(x.empId || "(no ID)")}${x.manual ? " · not on roster" : ""}</div>` : ""}<div class="t">${h(fmtTime(x.at))}${x.loc ? " · " + h(x.loc) : ""}${x.photos && x.photos.length ? ` · ${plural(x.photos.length, "photo")}${x.phLost ? `, ${x.phLost} not sent` : ""}` : ""}</div>${names && x.note ? `<div class="n">${h(x.note)}</div>` : ""}
     ${x.sent || !names ? "" : `<button class="btn danger" id="del-${h(x.id)}" data-del="${h(x.id)}" style="margin-top:8px">${IC.trash}<span aria-live="polite">${UI.delArm === x.id ? "Tap Again to Delete" : "Delete"}</span></button>`}</li>`).join("")}</ul>`;
 }
 
@@ -788,7 +833,7 @@ const ago = s => { const n = Math.round((dUTC(s) - dUTC(calToday())) / 864e5); r
 const addMonth = (m, n) => { const d = dUTC(m + "-01"); d.setUTCMonth(d.getUTCMonth() + n); return dISO(d).slice(0, 7); };
 const weekOf = s => addDays(s, -(dUTC(s).getUTCDay() + 6) % 7);   // the Monday
 const monthEnd = m => addDays(addMonth(m, 1) + "-01", -1);
-function resetCal(){ Object.assign(CAL, { m: "", sel: "", months: {}, today: "", last: null, next: null, at: 0, err: "", act: false, notes: null, nAt: 0, nErr: "", tap: "", tapAt: 0 }); CAL.busy++; CAL.nBusy++; Object.assign(SM, { data: null, err: "", at: 0, busy: 0 }); }
+function resetCal(){ Object.assign(CAL, { m: "", sel: "", months: {}, today: "", last: null, next: null, at: 0, err: "", act: false, notes: null, nAt: 0, nErr: "", tap: "", tapAt: 0 }); CAL.busy++; CAL.nBusy++; SM.a.clear(); SM.s.clear(); Object.assign(SM, { open: false, data: null, err: "", at: 0, busy: 0 }); }
 async function loadCal(force){
   if (!user || !_sb) return; if (!CAL.m) { CAL.m = calToday().slice(0, 7); CAL.sel = calToday(); }
   loadNotes(force);
@@ -866,7 +911,7 @@ function calKey(e){
 }
 
 /* ---- dashboard (round 31): counts only, no employee. The server sends this person's assigned accounts plus their own logs, never who else logged ---- */
-const SM = { data: null, err: "", at: 0, busy: 0, per: 30, v: "acc" }, sumN = l => l.reduce((n, x) => n + x.n, 0);
+const SM = { data: null, err: "", at: 0, busy: 0, per: 30, v: "acc", a: new Set(), s: new Set(), open: false }, sumN = l => l.reduce((n, x) => n + x.n, 0);
 async function loadSum(force){
   if (!user || !_sb || !online || SM.busy || (!force && Date.now() - SM.at < 60000)) return; const id = user.id, t = calToday(); SM.busy = 1; let r;
   try { r = await _sb.rpc("fw_infraction_summary", { p_from: addDays(t, -364), p_to: t }); } catch(e){ r = { error: e }; }
@@ -875,20 +920,44 @@ async function loadSum(force){
   if (inApp() && UI.tab === "dash") renderPage();
 }
 const topOf = (l, k) => { const m = new Map(); l.forEach(x => m.set(x[k] || "Not Recorded", (m.get(x[k] || "Not Recorded") || 0) + x.n)); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
-const barsHtml = (list, max) => `<ul class="bars">${list.map(([t, n]) => `<li><span>${nb(t)}</span><b>${n.toLocaleString("en-US")}</b><i style="--w:${(n / Math.max(1, max) * 100).toFixed(1)}%" aria-hidden="true"></i></li>`).join("")}</ul>`;
+const barsHtml = (list, max, base) => `<ul class="bars">${list.map(([t, n]) => `<li><span>${nb(t)}</span><b>${n.toLocaleString("en-US")}${base ? pct(n, base) : ""}</b><i style="--w:${(n / Math.max(1, max) * 100).toFixed(1)}%" aria-hidden="true"></i></li>`).join("")}</ul>`;
+const NR = "Not Recorded", low = a => String(a || "").trim().toLowerCase(), pct = (n, base) => base >= 20 ? ` · ${(n / base * 100).toFixed(1)}%` : "";
+const rosRows = () => R && UI.view === "main" && !isExpired() ? R.d.rows : null;
+function logBox(){   // round 35: log someone without leaving the dashboard
+  return rosRows() ? `<div class="card"><label class="f" for="q" style="margin-top:0">Log an Infraction</label><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${h(UI.q)}" placeholder="Name, Employee ID or Global ID"></div><div id="results" aria-live="polite" style="margin-bottom:14px">${resultsHtml()}</div>`
+    : `<div class="card"><h2>Log an Infraction</h2><p class="sub">${UI.view === "ended" ? "Logging opens here when your access time starts." : "No roster is loaded. Open Find to load it."}</p></div>`;
+}
+function dashFilter(per){   // assigned accounts and their sub-processes, several at once
+  const d = SM.data, acc = d ? d.accounts : [], subs = new Set(); if (d) d.rows.forEach(x => { if (x.i) subs.add(x.s || NR); }); const rr = rosRows(); if (rr && R.F.some(f => f.k === "sub")) rr.forEach(r => subs.add(String(val(r, "sub") || "").trim() || NR));
+  const n = SM.a.size + SM.s.size, box = (k, t, L) => L.length ? `<fieldset class="ty"><legend class="f">${t}</legend>${L.map((x, i) => `<label><input type="checkbox" id="f${k}${i}" data-sf="${k}" value="${h(x)}" ${SM[k].has(x) ? "checked" : ""}><span>${nb(x)}</span></label>`).join("")}</fieldset>` : "";
+  return `<div class="card" style="padding:10px 16px 14px">${per}<details class="fd" id="smD" ${SM.open ? "open" : ""}><summary>Filter by Account or Sub-Process${n ? ` (${n})` : ""}</summary>${box("a", "Account", acc)}${box("s", "Sub-Process", [...subs].sort((x, y) => x.localeCompare(y)))}</details>
+    ${n ? `<div class="chs">${["a", "s"].flatMap(k => [...SM[k]].map(x => `<button class="chp" data-sx="${k}" data-v="${h(x)}" aria-label="Remove ${k === "a" ? "Account" : "Sub-Process"} ${h(x)}"><span>${k === "a" ? "Account" : "Sub-Process"}: ${h(x)}</span><b aria-hidden="true">×</b></button>`)).join("")}<button class="lnk" id="smClr">Clear Filters</button></div>` : ""}</div>`;
+}
+const smHit = (a, s) => (!SM.a.size || [...SM.a].some(x => low(x) === low(a))) && (!SM.s.size || SM.s.has(String(s || "").trim() || NR));
+const statTile = (t, n, s) => `<div class="tl st"><span class="l">${t}</span><span class="v">${n.toLocaleString("en-US")}</span><span class="s">${s}</span></div>`;
+function allocView(){   // employees in the assigned accounts, counted on the phone from the roster it already has
+  const all = rosRows(); if (!all) return `<div class="card empty">Employee numbers show while your access time is on and a roster is loaded.</div>`;
+  const L = all.filter(r => smHit(val(r, "account"), val(r, "sub"))), by = k => { const m = new Map(); L.forEach(r => { const v = String(val(r, k) || "").trim() || "(blank)"; m.set(v, (m.get(v) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+  const card = (k, t) => !R.F.some(f => f.k === k) ? `<div class="card"><h2>${t}</h2><p class="sub">This roster doesn't include it. Ask your admin to upload the roster again.</p></div>` : `<div class="card"><h2>${t}</h2>${L.length ? barsHtml(by(k), L.length, L.length) : `<p class="sub">No employees match.</p>`}</div>`;
+  return `<div class="tls">${statTile("Employees", L.length, "on the current roster")}${statTile("Accounts", new Set(L.map(r => low(val(r, "account")))).size, "assigned to you")}</div><div class="two"><div>${card("profile", "Profile Allocation")}${card("cap", "Clinical Capability")}</div><div>${card("sub", "Sub-Process")}</div></div><p class="hint pad">Counted from the roster for this walk. Shares are hidden under 20 employees.</p>`;
+}
 function dashView(){
+  const seg = `<div class="seg s3" role="group" aria-label="What to Show">${[["smA", "acc", "My Accounts"], ["smE", "emp", "Employees"], ["smW", "walk", "My Walks"]].map(([i, v, t]) => `<button id="${i}" aria-pressed="${SM.v === v}">${t}</button>`).join("")}</div>`;
+  return `<div class="dsh">${logBox()}${seg}${SM.v === "emp" ? dashFilter("") + allocView() : dashCounts()}</div>`;
+}
+function dashCounts(){
   const d = SM.data, err = SM.err ? `<div class="card"><div class="msg bad" style="margin:0" role="alert">${h(SM.err)}</div><button class="btn full" id="smRe" style="margin-top:12px">${IC.sync}<span>Try Again</span></button></div>` : "";
   if (!d) return err || `<div class="card empty">${online ? "Loading the dashboard…" : "Connect to the internet to load the dashboard."}</div>`;
-  const from = addDays(d.today, 1 - SM.per), rows = d.rows.filter(x => x.d >= from), acc = SM.v === "acc", l = rows.filter(x => acc ? x.i : x.m), walks = d.walks.filter(w => w.m && w.d >= from), key = a => a.trim().toLowerCase(), big = (t, n, s) => `<div class="tl st"><span class="l">${t}</span><span class="v">${n.toLocaleString("en-US")}</span><span class="s">${s}</span></div>`;
-  let s = `<div class="seg" role="group" aria-label="What to Show"><button id="smA" aria-pressed="${acc}">My Accounts</button><button id="smW" aria-pressed="${!acc}">My Floor Walks</button></div>${err}<div class="card" style="padding:10px 16px 14px"><label class="f" for="smP" style="margin-top:0">Period</label><select id="smP">${[[30, "Last 30 Days"], [90, "Last 90 Days"], [365, "Last 12 Months"]].map(([v, t]) => `<option value="${v}" ${v === SM.per ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+  const from = addDays(d.today, 1 - SM.per), rows = d.rows.filter(x => x.d >= from), acc = SM.v === "acc", l = rows.filter(x => (acc ? x.i : x.m) && smHit(x.a, x.s)), walks = d.walks.filter(w => w.m && w.d >= from), key = low, big = statTile, fon = SM.a.size + SM.s.size > 0;
+  let s = err + dashFilter(`<label class="f" for="smP" style="margin-top:0">Period</label><select id="smP">${[[30, "Last 30 Days"], [90, "Last 90 Days"], [365, "Last 12 Months"]].map(([v, t]) => `<option value="${v}" ${v === SM.per ? "selected" : ""}>${t}</option>`).join("")}</select>`);
   if (acc) {
-    const L = d.accounts.map(a => { const x = l.filter(r => key(r.a) === key(a)); return { a, x, n: sumN(x) }; }).sort((x, y) => y.n - x.n || x.a.localeCompare(y.a));
-    s += `<div class="tls">${big("Infractions", sumN(l), "in your accounts, by any officer")}${big("Assigned Accounts", d.accounts.length, `${L.filter(x => x.n).length} with infractions`)}</div>`;
-    s += !L.length ? `<div class="card empty">No accounts are assigned to you yet. Ask your admin.</div>` : `<div class="two"><div>${L.map(({ a, x, n }) => `<div class="card"><div class="dh"><h2>${nb(a)}</h2><b>${n.toLocaleString("en-US")}</b></div>${n ? `<p class="sub">By sub-process</p>${barsHtml(topOf(x, "s"), n)}` : `<p class="sub">No infractions in this period.</p>`}</div>`).join("")}</div><div>${l.length ? `<div class="card"><h2>By Infraction Type</h2>${barsHtml(topOf(l, "t"), topOf(l, "t")[0][1])}</div>` : ""}</div></div>`;
+    const L = d.accounts.filter(a => !SM.a.size || SM.a.has(a)).map(a => { const x = l.filter(r => key(r.a) === key(a)); return { a, x, n: sumN(x) }; }).sort((x, y) => y.n - x.n || x.a.localeCompare(y.a));
+    s += `<div class="tls">${big("Infractions", sumN(l), "in your accounts, by any officer")}${big(SM.a.size ? "Accounts Shown" : "Assigned Accounts", L.length, `${L.filter(x => x.n).length} with infractions`)}</div>`;
+    s += !L.length ? `<div class="card empty">No accounts are assigned to you yet. Ask your admin.</div>` : `<div class="two"><div>${L.map(({ a, x, n }) => `<div class="card"><div class="dh"><h2>${nb(a)}</h2><b>${n.toLocaleString("en-US")}</b></div>${n ? `<p class="sub">By sub-process</p>${barsHtml(topOf(x, "s"), n)}` : `<p class="sub">No infractions in this period.</p>`}</div>`).join("")}</div><div>${l.length ? `<div class="card"><h2>By Infraction Type</h2>${barsHtml(topOf(l, "t"), topOf(l, "t")[0][1])}</div>${l.some(x => x.c || x.p) ? `<div class="card"><h2>By Clinical Capability</h2>${barsHtml(topOf(l, "c"), topOf(l, "c")[0][1])}</div><div class="card"><h2>By Profile</h2>${barsHtml(topOf(l, "p"), topOf(l, "p")[0][1])}</div>` : ""}` : ""}</div></div>`;
   } else {
-    const days = [...new Set([...walks.map(w => w.d), ...l.map(x => x.d)])].sort().reverse();
+    const days = [...new Set([...(fon ? [] : walks.map(w => w.d)), ...l.map(x => x.d)])].sort().reverse();
     s += `<div class="tls">${big("Floor Walks", walks.length, "recorded")}${big("Infractions", sumN(l), "logged by you")}</div>`;
-    s += !days.length ? `<div class="card empty">You have no floor walks in this period.</div>` : `<ul class="list">${days.map(x => { const y = l.filter(r => r.d === x); return `<li class="log"><div class="row nowrap"><span class="w sp">${h(dShort(x))}</span><span class="pill mut">${y.length ? plural(sumN(y), "infraction") : "None logged"}</span></div>${y.length ? `<div class="x">${topOf(y, "t").map(([t, n]) => `${h(t)} (${n})`).join(", ")}</div><div class="t">${[...new Set(y.map(r => r.a || "No account found"))].sort().map(nb).join(", ")}</div>` : ""}</li>`; }).join("")}</ul>`;
+    s += !days.length ? `<div class="card empty">${fon ? "None of your logs match these filters." : "You have no floor walks in this period."}</div>` : `<ul class="list">${days.map(x => { const y = l.filter(r => r.d === x); return `<li class="log"><div class="row nowrap"><span class="w sp">${h(dShort(x))}</span><span class="pill mut">${y.length ? plural(sumN(y), "infraction") : "None logged"}</span></div>${y.length ? `<div class="x">${topOf(y, "t").map(([t, n]) => `${h(t)} (${n})`).join(", ")}</div><div class="t">${[...new Set(y.map(r => r.a || "No account found"))].sort().map(nb).join(", ")}</div>` : ""}</li>`; }).join("")}</ul>`;
   }
   return s + `<p class="hint pad">Counts only, kept for one year. Last updated ${h(fmtTime(new Date(SM.at).toISOString()))}.</p>`;
 }
@@ -896,12 +965,12 @@ function dashView(){
 /* ---- sheets: log form, account, question ---- */
 let shOpen = "";
 function renderSheet(){
-  if (!UI.acct) PRF = prfNew(); const box = $("#sheet"), k = UI.ask ? "ask" : UI.form ? "form" : UI.note ? "note" : UI.acct ? "acct" : "", was = shOpen, oldB = $(".sh-b"), sc = oldB ? oldB.scrollTop : 0;
-  box.innerHTML = (k ? `<div class="scrim" id="scrim"></div>` : "") + (UI.form ? formSheet() : UI.note ? noteSheet() : UI.acct ? acctSheet() : "") + (UI.ask ? askBox() : "");
-  $("#page").inert = $("#nav").inert = !!k; document.body.classList.toggle("has-sheet", !!k); shOpen = k; if (k) { bindSheet(); if (was && $(".sh-b")) $(".sh-b").scrollTop = sc; }
+  if (!UI.acct) PRF = prfNew(); const box = $("#sheet"), k = UI.ask ? "ask" : UI.mark ? "mark" : UI.form ? "form" : UI.note ? "note" : UI.acct ? "acct" : "", was = shOpen, oldB = $(".sh-b"), sc = oldB ? oldB.scrollTop : 0;
+  box.innerHTML = (k ? `<div class="scrim" id="scrim"></div>` : "") + (UI.mark ? markSheet() : UI.form ? formSheet() : UI.note ? noteSheet() : UI.acct ? acctSheet() : "") + (UI.ask ? askBox() : "");
+  $("#page").inert = $("#nav").inert = !!k; document.body.classList.toggle("has-sheet", !!k); shOpen = k; if (k) { bindSheet(); if (UI.mark) bindMark(); if (was && (was === k || k === "ask" || was === "ask") && $(".sh-b")) $(".sh-b").scrollTop = sc; }
   if (k !== was) { const e = k ? $(k === "ask" ? "#askT" : "#shT") : (UI.from != null && $(`.res[data-i="${UI.from}"]`)) || (UI.tab === "cal" && $("#d-" + CAL.sel)) || $("#hd"); if (e) e.focus({ preventScroll: true }); if (!k) UI.from = null; }
 }
-function openForm(i){ const m = i == null && /\d/.test(UI.q); UI.from = i; UI.form = { i, mId: i == null && m ? UI.q.trim().toUpperCase() : "", mName: i == null && !m ? UI.q.trim() : "", type: "", loc: safeStore.getItem("fwc.loc") || "", note: "", dirty: false }; arm(); renderSheet(); }
+function openForm(i){ const m = i == null && /\d/.test(UI.q); UI.from = i; UI.form = { i, mId: i == null && m ? UI.q.trim().toUpperCase() : "", mName: i == null && !m ? UI.q.trim() : "", type: "", loc: safeStore.getItem("fwc.loc") || "", note: "", photos: [], dirty: false }; arm(); renderSheet(); }
 function closeForm(force){ if (UI.form && UI.form.saving) return; if (UI.form && UI.form.dirty && !force) { UI.ask = { t: "Discard This Log?", x: "What you entered won't be saved.", yes: "Discard", no: "Keep Editing", fn: () => closeForm(true) }; return renderSheet(); } UI.form = null; renderSheet(); }
 function formSheet(){
   const f = UI.form, row = f.i != null ? R.d.rows[f.i] : null, id = row && row[R.iId], before = row ? LOGS.filter(x => x.empId === id) : [];
@@ -912,8 +981,39 @@ function formSheet(){
          <label class="f" for="mName">Name</label><input id="mName" data-f="mName" type="text" autocomplete="off" autocapitalize="words" maxlength="120" value="${h(f.mName)}">`}
     <fieldset class="ty" id="fType" ${f.bad === "type" ? `aria-describedby="fErr"` : ""}><legend class="f">Infraction Type</legend>${DEFAULT_TYPES.map((t, n) => `<label><input type="radio" name="fType" id="ty${n}" value="${h(t)}" ${f.type === t ? "checked" : ""}><span>${h(t)}</span></label>`).join("")}</fieldset>
     <label class="f" for="fLoc">Floor or Area</label><input id="fLoc" data-f="loc" type="text" autocomplete="off" maxlength="80" value="${h(f.loc)}" placeholder="e.g. 12F, Pod C">
-    <label class="f" for="fNote">Note (Optional)</label><textarea id="fNote" data-f="note" maxlength="500">${h(f.note)}</textarea></div>
+    <label class="f" for="fNote">Note (Optional)</label><textarea id="fNote" data-f="note" maxlength="500">${h(f.note)}</textarea>${photoField(f)}</div>
     <div class="sh-f">${f.err ? `<div class="msg bad" id="fErr" role="alert" style="margin:0 0 10px">${h(f.err)}</div>` : ""}<button class="btn pri full" id="save">Save Log</button></div></section>`;
+}
+/* ---- photo editor (round 35): the camera picture is redrawn smaller, which also drops its location and device details.
+   Black boxes are painted into the picture itself before it is kept, so what is under them can't be recovered ---- */
+const PHMAX = 2;
+const photoField = f => !FEAT.photos && !f.photos.length ? "" : `<div class="f" id="phL">Photos (Optional)</div><p class="hint" style="margin-top:0">Photograph only the infraction. Black out faces, patient details and screens that don't belong to it.</p>
+    ${f.photos.length ? `<ul class="phs">${f.photos.map((p, i) => `<li><img src="data:image/jpeg;base64,${p.data}" alt="Photo ${i + 1}"><button class="btn danger" data-phx="${i}" aria-label="Remove Photo ${i + 1}">${IC.trash}<span>Remove</span></button></li>`).join("")}</ul>` : ""}
+    ${FEAT.photos && f.photos.length < PHMAX ? `<label class="btn full phb" style="margin-top:10px">${IC.cam}<span>${f.photos.length ? "Add Another Photo" : "Add Photo"}</span><input class="vh" id="phIn" type="file" accept="image/*" capture="environment" aria-describedby="phL"></label>` : ""}${f.phErr ? `<div class="msg bad" role="alert">${h(f.phErr)}</div>` : ""}`;
+async function takePhoto(e){
+  const f = UI.form, file = e.target.files && e.target.files[0]; if (!f || !file) return; f.phErr = ""; const url = URL.createObjectURL(file);
+  try { const im = new Image(); await new Promise((a, b) => { im.onload = a; im.onerror = () => b(new Error("not a picture")); im.src = url; });
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    if (UI.form !== f) return toast("The app locked while the camera was open. Take the photo again."); UI.mark = { c, boxes: [] };
+  } catch(x){ f.phErr = "That picture couldn't be opened. Take it again."; } finally { URL.revokeObjectURL(url); }
+  if (UI.form === f) renderSheet();
+}
+function markSheet(){ const n = UI.mark.boxes.length; return `<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-h"><button class="lnk" id="shX">Cancel</button><h2 id="shT" tabindex="-1">Check the Photo</h2><button class="lnk" id="mkUndo" ${n ? "" : "disabled"}>Undo</button></div><div class="sh-b">
+    <p class="sub" style="margin:0 0 10px">Drag a finger across anything that shouldn't be seen: faces, patient details, other screens.</p><canvas id="mkC" class="mkc" role="img" aria-label="Your photo${n ? `, ${plural(n, "area")} blacked out` : ""}"></canvas></div>
+    <div class="sh-f"><button class="btn pri full" id="mkOk">Use This Photo</button><label class="btn full phb" style="margin-top:8px">${IC.cam}<span>Take Again</span><input class="vh" id="phIn" type="file" accept="image/*" capture="environment"></label></div></section>`; }
+function paintMark(live){ const m = UI.mark, v = $("#mkC"); if (!m || !v) return; if (v.width !== m.c.width || v.height !== m.c.height) { v.width = m.c.width; v.height = m.c.height; } const g = v.getContext("2d"); g.drawImage(m.c, 0, 0); g.fillStyle = "#000"; (live ? m.boxes.concat([live]) : m.boxes).forEach(b => g.fillRect(...b)); }
+function bindMark(){
+  const v = $("#mkC"), m = UI.mark; if (!v || !m) return; paintMark(); let a = null, box = null; const at = e => { const r = v.getBoundingClientRect(); return [Math.max(0, Math.min(v.width, (e.clientX - r.left) / r.width * v.width)), Math.max(0, Math.min(v.height, (e.clientY - r.top) / r.height * v.height))]; };
+  v.addEventListener("pointerdown", e => { a = at(e); box = null; try { v.setPointerCapture(e.pointerId); } catch(x){} e.preventDefault(); });
+  v.addEventListener("pointermove", e => { if (!a) return; const b = at(e); box = [Math.floor(Math.min(a[0], b[0])), Math.floor(Math.min(a[1], b[1])), Math.ceil(Math.abs(a[0] - b[0])), Math.ceil(Math.abs(a[1] - b[1]))]; paintMark(box); });
+  const up = () => { if (!a) return; a = null; if (box && box[2] > 6 && box[3] > 6) { m.boxes.push(box); $("#mkUndo").disabled = false; } box = null; paintMark(); }; v.addEventListener("pointerup", up); v.addEventListener("pointercancel", up);
+  $("#mkUndo").addEventListener("click", () => { m.boxes.pop(); $("#mkUndo").disabled = !m.boxes.length; paintMark(); }); $("#mkOk").addEventListener("click", usePhoto);
+}
+function usePhoto(){
+  const m = UI.mark, f = UI.form; if (!m || !f) return; const g = m.c.getContext("2d"); g.fillStyle = "#000"; m.boxes.forEach(b => g.fillRect(...b)); let data = "", c = m.c;
+  for (const [q, k] of [[.78, 1], [.62, 1], [.6, .75], [.5, .6], [.45, .45]]) { if (k < 1) { c = document.createElement("canvas"); c.width = Math.round(m.c.width * k); c.height = Math.round(m.c.height * k); c.getContext("2d").drawImage(m.c, 0, 0, c.width, c.height); } data = (c.toDataURL("image/jpeg", q).split(",")[1] || ""); if (data.length < 600000) break; }
+  UI.mark = null; if (!data.startsWith("/9j/") || data.length > 900000) f.phErr = "That picture couldn't be used. Take it again."; else { f.photos.push({ id: uid(), data }); f.dirty = true; f.phErr = ""; } renderSheet();
 }
 /* ---- own profile (round 31): what is typed lives only while this sheet is open ---- */
 let PRF = { k: "", v: {}, err: "", at: "", ok: "", busy: false }; const prfNew = (k, ok) => ({ k: k || "", v: {}, err: "", at: "", ok: ok || "", busy: false });
@@ -947,8 +1047,9 @@ async function saveProfile(){
 function askBox(){ const a = UI.ask; return `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askX"><h2 id="askT" tabindex="-1">${h(a.t)}</h2><p class="sub" id="askX">${h(a.x)}</p><button class="btn full danger" id="askY" style="margin-top:16px">${h(a.yes)}</button><button class="btn pri full" id="askN" style="margin-top:8px">${h(a.no)}</button></div>`; }
 function askOut(){ const u = unsentN(); UI.acct = false; if (!u) return signOut(); UI.ask = { t: "Sign Out Now?", x: `${plural(u, "log")} ${u === 1 ? "hasn't" : "haven't"} been sent. ${u === 1 ? "It stays" : "They stay"} on this phone and ${u === 1 ? "sends" : "send"} after you sign in here again.`, yes: "Sign Out", no: "Stay Signed In", fn: signOut }; renderSheet(); }
 function bindSheet(){
-  const on = (s, fn, ev) => { const e = $(s); if (e) e.addEventListener(ev || "click", fn); }, shut = () => { if (UI.ask) { UI.ask = null; renderSheet(); } else if (UI.form) closeForm(); else if (UI.note) closeNote(); else if (PRF.k) { if (PRF.busy) return; const b = PRF.k; PRF = prfNew(); renderSheet(); const e = $(`[data-prf="${b}"]`); if (e) e.focus(); } else { UI.acct = false; renderSheet(); } };
+  const on = (s, fn, ev) => { const e = $(s); if (e) e.addEventListener(ev || "click", fn); }, shut = () => { if (UI.ask) { UI.ask = null; renderSheet(); } else if (UI.mark) { UI.mark = null; renderSheet(); } else if (UI.form) closeForm(); else if (UI.note) closeNote(); else if (PRF.k) { if (PRF.busy) return; const b = PRF.k; PRF = prfNew(); renderSheet(); const e = $(`[data-prf="${b}"]`); if (e) e.focus(); } else { UI.acct = false; renderSheet(); } };
   on("#shX", shut); on("#scrim", shut); on("#save", saveLog); on("#lockN", lockNow); on("#askN", shut); on("#askY", () => { const a = UI.ask; UI.ask = null; a.fn(); });
+  on("#phIn", takePhoto, "change"); document.querySelectorAll("[data-phx]").forEach(b => b.addEventListener("click", () => { if (UI.form) { UI.form.photos.splice(+b.dataset.phx, 1); UI.form.dirty = true; renderSheet(); } }));
   on("#saveN", saveNote); on("#pGo", saveProfile); document.querySelectorAll("[data-prf]").forEach(b => b.addEventListener("click", () => { PRF = prfNew(b.dataset.prf); if (PRF.k === "name") PRF.v.pN = (access && access.display_name) || ""; renderSheet(); $("#shT").focus({ preventScroll: true }); }));
   document.querySelectorAll("#sheet [data-p]").forEach(e => { e.addEventListener("input", () => { PRF.v[e.dataset.p] = e.value; }); e.addEventListener("keydown", x => { if (x.key === "Enter" && !x.repeat) saveProfile(); }); }); document.querySelectorAll("[data-see]").forEach(b => b.addEventListener("click", () => { const i = $("#" + b.dataset.see), sh = i.type === "password"; i.type = sh ? "text" : "password"; b.textContent = sh ? "Hide" : "Show"; b.setAttribute("aria-pressed", sh); }));
   document.querySelectorAll("#sheet [data-n]").forEach(e => e.addEventListener("input", () => { if (UI.note) { UI.note[e.dataset.n] = e.value; UI.note.dirty = true; if ($("#nCnt")) $("#nCnt").textContent = `${UI.note.body.length.toLocaleString("en-US")} of 1,000`; } }));
@@ -961,13 +1062,14 @@ function bindPage(){
   on("#go", doAuth); on("#pw", enter(doAuth), "keydown"); on("#em", e => { UI.em = e.target.value; }, "input"); on("#resume", unlock); on("#lkPw", enter(unlock), "keydown");
   on("#recheck", afterSignIn); on("#out", askOut); on("#acct", () => { UI.acct = true; arm(); renderSheet(); }); on("#retry", flushQueue);
   document.querySelectorAll("[data-eye]").forEach(b => b.addEventListener("click", () => { const i = $("#" + b.dataset.eye), sh = i.type === "password"; i.type = sh ? "text" : "password"; b.textContent = sh ? "Hide" : "Show"; b.setAttribute("aria-pressed", sh); }));
-  let t = 0; on("#q", e => { const v = e.target.value; clearTimeout(t); t = setTimeout(() => { UI.q = v; UI.more = false; if ($("#results")) { $("#results").innerHTML = resultsHtml(); bindResults(); } }, 180); }, "input"); bindResults();
+  let t = 0; on("#q", e => { UI.q = e.target.value; clearTimeout(t); t = setTimeout(() => { UI.more = false; if ($("#results")) { $("#results").innerHTML = resultsHtml(); bindResults(); } }, 180); }, "input"); bindResults();
   const goDay = d => { CAL.m = d.slice(0, 7); CAL.sel = d; if (UI.tab === "cal") calGo(d); else goTab("cal"); }; on("#tNext", e => goDay(e.currentTarget.dataset.go)); on("#tLast", e => goDay(e.currentTarget.dataset.go)); on("#wkAll", () => goTab("cal"));
-  document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => goDay(b.dataset.w))); on("#calRe", () => loadCal(true)); on("#mPrev", () => calMonth(-1)); on("#mNext", () => calMonth(1)); on("#mNow", () => calMonth(0)); on("#newN", () => openNote(null)); document.querySelectorAll("#page [data-note]").forEach(b => b.addEventListener("click", () => openNote(b.dataset.note))); document.querySelectorAll("#page [data-dn]").forEach(b => b.addEventListener("click", () => askDelNote(b.dataset.dn))); on("#nRe", () => loadNotes(true)); on("#smRe", () => loadSum(true)); on("#smA", () => { SM.v = "acc"; renderPage(); }); on("#smW", () => { SM.v = "walk"; renderPage(); }); on("#smP", e => { SM.per = +e.target.value; renderPage(); }, "change"); on("#unplan", () => planDay(false));
+  document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => goDay(b.dataset.w))); on("#calRe", () => loadCal(true)); on("#mPrev", () => calMonth(-1)); on("#mNext", () => calMonth(1)); on("#mNow", () => calMonth(0)); on("#newN", () => openNote(null)); document.querySelectorAll("#page [data-note]").forEach(b => b.addEventListener("click", () => openNote(b.dataset.note))); document.querySelectorAll("#page [data-dn]").forEach(b => b.addEventListener("click", () => askDelNote(b.dataset.dn))); on("#nRe", () => loadNotes(true)); on("#smRe", () => loadSum(true)); on("#smA", () => { SM.v = "acc"; renderPage(); }); on("#smW", () => { SM.v = "walk"; renderPage(); }); on("#smE", () => { SM.v = "emp"; renderPage(); }); on("#rosRe", refreshRoster); on("#smClr", () => { SM.a.clear(); SM.s.clear(); renderPage(); $("#smD summary").focus({ preventScroll: true }); }); on("#smD", e => { SM.open = e.target.open; }, "toggle");
+  document.querySelectorAll("[data-sf]").forEach(e => e.addEventListener("change", () => { SM[e.dataset.sf][e.checked ? "add" : "delete"](e.value); renderPage(); })); document.querySelectorAll("[data-sx]").forEach(b => b.addEventListener("click", () => { SM[b.dataset.sx].delete(b.dataset.v); renderPage(); })); on("#smP", e => { SM.per = +e.target.value; renderPage(); }, "change"); on("#unplan", () => planDay(false));
   document.querySelectorAll(".day[data-d]").forEach(b => b.addEventListener("click", e => tapDay(b.dataset.d, e.detail === 0))); on(".cal table", calKey, "keydown");
   document.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
     const id = b.dataset.del; if (UI.delArm !== id) { UI.delArm = id; return renderPage(); }
-    LOGS = LOGS.filter(x => x.id !== id); UI.delArm = null; await saveQueue(); toast("Log deleted"); patch();
+    const gone = LOGS.find(x => x.id === id); LOGS = LOGS.filter(x => x.id !== id); UI.delArm = null; await saveQueue(); if (gone) await phDrop(gone.photos); toast("Log deleted"); patch();
   }));
 }
 function bindResults(){
@@ -982,17 +1084,18 @@ async function saveLog(){
   if (!f.type) return fail("type", "Choose the infraction type.", "#ty0");
   f.saving = true; const b = $("#save"); if (b) { b.disabled = true; b.textContent = "Saving…"; }   // set before any wait: a second tap can't save it again
   const entry = { id: uid(), at: new Date().toISOString(), empId: row ? String(row[R.iId] || "") : f.mId.trim().toUpperCase(), name: row ? String(row[R.iN] || "") : f.mName.trim(), manual: !row, type: f.type, loc: f.loc.trim(), note: f.note.trim(), walk: walkLabel, sent: false };
-  LOGS.push(entry); safeStore.setItem("fwc.loc", entry.loc); const kept = await saveQueue(); entry.unsaved = !kept;
+  let phOk = true; if (f.photos.length) { entry.photos = f.photos.map(p => p.id); for (const p of f.photos) phOk = await phKeep(p.id, p.data) && phOk; }
+  LOGS.push(entry); safeStore.setItem("fwc.loc", entry.loc); const kept = await saveQueue() && phOk; entry.unsaved = !kept;
   if (UI.form === f) { UI.form = null; UI.q = ""; UI.from = null; if (UI.view === "main") render(); } else patch();
-  if (online) { const ok = await pushLog(entry); entry.unsaved = !(await saveQueue()); patch(); toast(ok ? "Infraction logged and sent" : kept ? "Saved on this phone. It will send when the signal is back." : "Not sent or stored yet. Keep this page open."); }
+  if (online) { const ok = await pushLog(entry); entry.unsaved = !(await saveQueue() && (ok || phOk)); patch(); if (ok && entry.phLost) return; toast(ok ? "Infraction logged and sent" : kept ? "Saved on this phone. It will send when the signal is back." : "Not sent or stored yet. Keep this page open."); }
   else { patch(); toast(kept ? "Saved on this phone. It will send when you're back online." : "This phone couldn't store the log. Keep this page open."); }
 }
 /* an unfinished log is kept in memory through a lock or an access pause, never written to storage */
 let DRAFT = null;
-function keepDraft(){ const f = UI.form; if (f && f.dirty && !f.saving) DRAFT = { ...f, err: "", bad: "", empId: f.i != null && R ? String(R.d.rows[f.i][R.iId]) : null }; UI.form = null; UI.ask = null; UI.acct = false; }
+function keepDraft(){ const f = UI.form; if (f && f.dirty && !f.saving) DRAFT = { ...f, err: "", bad: "", empId: f.i != null && R ? String(R.d.rows[f.i][R.iId]) : null }; UI.form = null; UI.mark = null; UI.ask = null; UI.acct = false; }
 function restoreDraft(){
   if (!DRAFT || !R) return; const d = DRAFT, i = d.empId == null ? null : R.d.rows.findIndex(r => String(r[R.iId]) === d.empId); DRAFT = null;
-  if (i === -1) return toast("Your unfinished log was closed: that person is no longer on your roster"); UI.tab = "find"; UI.form = { ...d, i }; arm(); toast("Your unfinished log is open again");
+  if (i === -1) return toast("Your unfinished log was closed: that person is no longer on your roster"); if (UI.tab !== "dash") UI.tab = "find"; UI.form = { ...d, i }; arm(); toast("Your unfinished log is open again");
 }
 
 /* ---- notes (round 21): the person's own, on a calendar day. In memory only on this phone; the server keeps them ---- */
@@ -1045,14 +1148,14 @@ async function loadSession(){
   const was = UI.view; if (was !== "boot") { keepDraft(); keepNote(); } UI.view = "boot"; UI.err = ""; UI.loadErr = false; render();
   await refreshSession();
   if (!user) { UI.view = "auth"; return render(); }
-  await loadQueue();
+  await loadQueue(); phSweep();
   if (needPw) { UI.view = "locked"; render(); flushQueue(); return; }   // logs still go out while locked; the roster stays closed
   const acc = await checkAccess(), show = () => { UI.view = "main"; if (was !== "main" && was !== "ended") UI.tab = "find"; lastTouch = Date.now(); warnAt = 0; restoreDraft(); restoreNote(); render(); loadCal(true); };
   if (!acc) { UI.view = "noaccess"; return render(); }
   if (acc.failed) { if (await cacheLoadRoster()) { show(); return; } UI.view = "neterr"; return render(); }   // the stored copy ends with the access time it was given
   if (!accessOn(acc)) { if (was !== "main" && was !== "ended") UI.tab = "find"; endAccess(); restoreNote(); render(); flushQueue(); loadCal(true); return; }
   try {
-    if (online) { await fetchRoster(); }
+    if (online) { await Promise.all([loadFeat(), fetchRoster()]); }
     else { await cacheLoadRoster(); }
   } catch(e){ UI.loadErr = !(await cacheLoadRoster()); }
   show(); flushQueue();
@@ -1061,7 +1164,7 @@ async function signOut(){
   if (_signing) await _signing.catch(() => {});
   if (user && online) await logEvent("Signed Out on Phone");
   try { await _sb.auth.signOut(); } catch(e){}
-  wipeCache(); R = null; D = null; session = null; user = null; access = null; LOGS = [];
+  wipeCache(); R = null; D = null; session = null; user = null; access = null; LOGS = []; PHM.clear();
   UI = newUI("auth"); DRAFT = NDRAFT = null; resetCal(); needPw = false;
   render();
 }
