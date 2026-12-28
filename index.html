@@ -116,7 +116,7 @@ dl.kv{ display:grid; grid-template-columns:minmax(96px,34%) 1fr; gap:4px 12px; m
 .brand{ display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--amber); background:var(--amber-t); padding:2px 8px; border-radius:6px; }
 @media (prefers-reduced-motion: reduce){ *{ transition-duration:.12s !important; transition-property:color,background-color,border-color,opacity !important; } }
 /* round 35: photos, dashboard filter */
-.seg.s3{ grid-template-columns:repeat(3,1fr); } .phs{ list-style:none; margin:10px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:10px; } .phs img{ display:block; width:100%; height:120px; object-fit:cover; border-radius:12px; border:1px solid var(--line); margin-bottom:6px; } .phs .btn{ width:100%; }
+.seg.s3{ grid-template-columns:repeat(3,1fr); } .phs{ list-style:none; margin:10px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:10px; } .phs img{ display:block; width:100%; height:120px; object-fit:cover; border-radius:12px; border:1px solid var(--line); margin-bottom:6px; } .phs .btn{ width:100%; } .pvl{ list-style:none; margin:6px 0 0; padding:0; } .pvl li{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); } .pvl b{ font-size:15px; font-weight:600; } .pvl .t{ font-size:12px; color:var(--muted); margin-top:2px; } .pvl .sp{ flex:1; min-width:0; } .pvi{ display:block; width:100%; border-radius:14px; margin-bottom:12px; }
 label.phb{ cursor:pointer; } .phb:focus-within{ outline:2px solid var(--accent); outline-offset:2px; } .mkc{ display:block; max-width:100%; max-height:min(56vh,560px); margin:0 auto; border-radius:12px; touch-action:none; cursor:crosshair; } .lnk:disabled{ opacity:.5; }
 .fd summary{ min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:600; color:var(--accent); cursor:pointer; } .fd summary::after{ content:""; width:7px; height:7px; margin:0 4px 3px auto; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); } .fd[open] summary::after{ transform:rotate(225deg); margin-bottom:-3px; } .fd summary::-webkit-details-marker{ display:none; }
 .fd fieldset{ min-width:0; min-inline-size:0; } .fd label > span{ min-width:0; overflow-wrap:anywhere; } .fd:not([open]) fieldset{ display:none; }
@@ -668,7 +668,7 @@ async function sendLog(entry){
       area: entry.loc || null, notes: entry.note || null, badge_name: entry.manual ? (entry.name || null) : null, officer_id: user.id
     });
     if (error && error.code !== "23505") throw error;   // 23505 = already received
-    entry.sent = true; if (entry.photos && entry.photos.length) { if (await saveQueue()) await phDrop(entry.photos); if (entry.phLost) toast(`Log sent, but ${plural(entry.phLost, "photo")} couldn't be sent`); } SM.at = 0; if (inApp() && UI.tab === "dash") loadSum(true);
+    entry.sent = true; if (entry.photos && entry.photos.length) { if (await saveQueue()) await phDrop(entry.photos); if (entry.phLost) toast(`Log sent, but ${plural(entry.phLost, "photo")} couldn't be sent`); } SM.at = 0; if (inApp() && UI.tab === "dash") loadSum(true); if (entry.photos && entry.photos.length) { PV.at = 0; if (inApp() && UI.tab === "logs") loadPv(); }
     return true;
   } catch(e){ entry.sent = false; return false; }
 }
@@ -708,11 +708,11 @@ function paintNav(){
   document.querySelectorAll("#nav button").forEach(b => { const t = b.dataset.t, on = UI.tab === t; if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     if (t === "logs") { b.querySelector(".bdg").textContent = n || ""; b.querySelector(".bdg").hidden = !n; b.setAttribute("aria-label", n ? `Logs, ${n} Waiting to Send` : "Logs"); } });
 }
-function goTab(t){ if (UI.tab === t) return scrollTo(0, 0); UI.tab = t; UI.delArm = null; CAL.tap = ""; if (t !== "find") arm(); renderPage(); if (t === "cal") loadCal(); if (t === "notes") loadNotes(); if (t === "dash") loadSum(); }
+function goTab(t){ if (UI.tab === t) return scrollTo(0, 0); UI.tab = t; UI.delArm = null; CAL.tap = ""; if (t !== "find") arm(); renderPage(); if (t === "cal") loadCal(); if (t === "notes") loadNotes(); if (t === "dash") loadSum(); if (t === "logs") loadPv(); }
 /* phone Back: closes what is open, then returns to Find, before it leaves the page. Nothing about a person goes in the history. */
 function arm(){ if (!armed) { try { history.pushState({ fw: 1 }, ""); armed = true; } catch(e){} } }
 addEventListener("popstate", () => { armed = false;
-  if (UI.ask) { UI.ask = null; renderSheet(); if (UI.form) arm(); } else if (UI.mark) { UI.mark = null; renderSheet(); arm(); } else if (UI.form) { closeForm(); if (UI.form) arm(); } else if (UI.note) { closeNote(); if (UI.note) arm(); } else if (UI.acct) { UI.acct = false; renderSheet(); }
+  if (UI.ask) { UI.ask = null; renderSheet(); if (UI.form) arm(); } else if (UI.mark) { UI.mark = null; renderSheet(); arm(); } else if (UI.form) { closeForm(); if (UI.form) arm(); } else if (UI.pv) closePv(); else if (UI.note) { closeNote(); if (UI.note) arm(); } else if (UI.acct) { UI.acct = false; renderSheet(); }
   else if (inApp() && UI.tab !== "find") { UI.tab = "find"; renderPage(); } });
 
 function headCard(inner){ return `<div class="head-strip"></div><header class="card head">${inner}</header>`; }
@@ -815,12 +815,36 @@ function logsView(){
   const u = unsentN(), names = UI.view === "main";   // names only while access time is on
   let s = u ? `<div class="card"><h2>${plural(u, "Log")} Waiting to Send</h2><p class="sub">${online ? (u === 1 ? "It sends by itself. You can also send it now." : "They send by themselves. You can also send them now.") : `You're offline. ${u === 1 ? "It sends by itself" : "They send by themselves"} when the connection returns.`}</p>
     <button class="btn pri full" id="retry" style="margin-top:12px" ${online ? "" : "disabled"}>${IC.send}<span>Send Now</span></button></div>` : "";
-  if (!LOGS.length) return s + `<div class="card empty">No logs yet. Logs you save during a walk show here for a day.</div>`;
+  if (!LOGS.length) return s + `<div class="card empty">No logs yet. Logs you save during a walk show here for a day.</div>` + pvCard();
   if (!names) s += `<p class="hint pad">Names are hidden while your access time is off.</p>`;
   return s + `<ul class="list">${LOGS.slice().sort((a, b) => (a.sent ? 1 : 0) - (b.sent ? 1 : 0) || (a.at < b.at ? 1 : -1)).map(x => `<li class="log"><div class="row nowrap"><span class="w sp">${h(x.type)}</span>${x.sent ? `<span class="pill ok">Sent</span>` : `<span class="pill warn">Waiting</span>`}</div>
     ${names ? `<div class="x">${h(x.name || "(no name)")} · ${h(x.empId || "(no ID)")}${x.manual ? " · not on roster" : ""}</div>` : ""}<div class="t">${h(fmtTime(x.at))}${x.loc ? " · " + h(x.loc) : ""}${x.photos && x.photos.length ? ` · ${plural(x.photos.length, "photo")}${x.phLost ? `, ${x.phLost} not sent` : ""}` : ""}</div>${names && x.note ? `<div class="n">${h(x.note)}</div>` : ""}
-    ${x.sent || !names ? "" : `<button class="btn danger" id="del-${h(x.id)}" data-del="${h(x.id)}" style="margin-top:8px">${IC.trash}<span aria-live="polite">${UI.delArm === x.id ? "Tap Again to Delete" : "Delete"}</span></button>`}</li>`).join("")}</ul>`;
+    ${x.sent || !names ? "" : `<button class="btn danger" id="del-${h(x.id)}" data-del="${h(x.id)}" style="margin-top:8px">${IC.trash}<span aria-live="polite">${UI.delArm === x.id ? "Tap Again to Delete" : "Delete"}</span></button>`}</li>`).join("")}</ul>` + pvCard();
 }
+
+/* ---- my photos (round 36): what this person already sent, read from the cloud while its log is there. The server decides and records each one
+   opened. Pictures are never stored on the phone: they are loaded when opened and dropped when closed or locked ---- */
+const PV = { L: null, err: "", staff: false, at: 0, busy: 0, run: 0 };
+async function loadPv(force){
+  if (!user || !_sb || !online || PV.busy || (!force && Date.now() - PV.at < 60000)) return; const id = user.id; PV.busy = 1; if (force && UI.tab === "logs" && inApp()) renderPage(); let r;
+  try { r = await _sb.rpc("fw_photo_list"); } catch(e){ r = { error: e }; } PV.busy = 0; if (!user || user.id !== id) return; const m = (r.error && (r.error.code || "") + (r.error.message || "")) || "";
+  PV.staff = /second sign-in/.test(m); PV.err = !r.error || PV.staff ? "" : /fw_photo_list|PGRST202/.test(m) ? "Viewing photos isn't set up on the server yet. Ask your admin." : "Couldn't load your photos.";
+  if (!r.error) { const g = new Map(); (r.data || []).forEach(x => { if (!g.has(x.log_id)) g.set(x.log_id, { id: x.log_id, type: x.infraction_type, at: x.logged_at, acc: x.account || "", ids: [] }); g.get(x.log_id).ids.push(x.photo_id); }); PV.L = [...g.values()]; PV.at = Date.now(); }
+  if (inApp() && UI.tab === "logs") renderPage();
+}
+function pvCard(){
+  if (!FEAT.photos && !(PV.L && PV.L.length)) return ""; const L = PV.L || [];
+  return `<div class="card" id="pvC" style="margin-top:12px"><h2>My Photos</h2>${PV.staff ? `<p class="sub">Admins and managers open photos in the console, after the second sign-in step.</p>` : `<p class="sub">Photos you sent stay here until an admin confirms the logs, or the timer deletes them. Each one you open is recorded.</p>
+    ${PV.err ? `<div class="msg bad" role="alert">${h(PV.err)}</div>` : ""}${L.length ? `<ul class="pvl">${L.map(x => `<li><div class="sp"><b>${h(x.type)}</b><div class="t">${h(fmtTime(x.at))}${x.acc ? " · " + h(x.acc) : ""}</div></div><button class="btn" id="pv-${x.id}" data-pv="${x.id}" aria-label="View ${plural(x.ids.length, "Photo")}: ${h(x.type)}, ${h(fmtTime(x.at))}" ${online ? "" : "disabled"}>${IC.cam}<span>View${x.ids.length > 1 ? " " + x.ids.length : ""}</span></button></li>`).join("")}</ul>` : PV.err ? "" : `<div class="empty">${PV.L ? "None of your photos are in the cloud now." : online ? "Loading your photos…" : "Connect to see your photos."}</div>`}
+    <button class="btn full" id="pvRe" style="margin-top:10px" ${online && !PV.busy ? "" : "disabled"}>${IC.sync}<span>${PV.busy ? "Loading…" : "Refresh Photos"}</span></button>`}</div>`;
+}
+async function openPv(id){
+  const x = (PV.L || []).find(y => y.id === id); if (!x || !inApp()) return; const v = UI.pv = { x, L: x.ids.map(() => null) }; arm(); renderSheet(); FWG.refresh();
+  for (let i = 0; i < x.ids.length; i++) { let r; try { const q = await _sb.rpc("fw_photo_get", { p_id: x.ids[i] }); r = q.error ? { err: 1 } : { b: /^[A-Za-z0-9+/=]+$/.test(q.data || "") ? q.data : "" }; } catch(e){ r = { err: 1 }; } if (UI.pv !== v) return; v.L[i] = r; renderSheet(); }
+}
+function closePv(){ const id = UI.pv && UI.pv.x.id; UI.pv = null; renderSheet(); FWG.refresh(); const e = $("#pv-" + id); if (e) e.focus({ preventScroll: true }); }
+function pvSheet(){ const { x, L } = UI.pv; return `<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-h"><button class="lnk" id="shX">Close</button><h2 id="shT" tabindex="-1">${x.ids.length === 1 ? "Photo" : `${x.ids.length} Photos`}</h2><span></span></div><div class="sh-b"><p class="sub" style="margin:0 0 10px">${h(x.type)} · ${h(fmtTime(x.at))}</p>
+    ${L.map((r, i) => r && r.b ? `<img class="pvi" src="data:image/jpeg;base64,${r.b}" alt="Photo ${i + 1} of the infraction">` : `<div class="empty">${!r ? "Loading…" : r.err ? "This photo couldn't be loaded. Close and try again." : "This photo is no longer in the cloud."}</div>`).join("")}</div></section>`; }
 
 /* ---- calendar: the officer's own walks and plans, dates only, no employee data ----
    Dates are Manila days and "today" comes from the server. A walk is recorded by the server when the roster is opened during access time. */
@@ -833,7 +857,7 @@ const ago = s => { const n = Math.round((dUTC(s) - dUTC(calToday())) / 864e5); r
 const addMonth = (m, n) => { const d = dUTC(m + "-01"); d.setUTCMonth(d.getUTCMonth() + n); return dISO(d).slice(0, 7); };
 const weekOf = s => addDays(s, -(dUTC(s).getUTCDay() + 6) % 7);   // the Monday
 const monthEnd = m => addDays(addMonth(m, 1) + "-01", -1);
-function resetCal(){ Object.assign(CAL, { m: "", sel: "", months: {}, today: "", last: null, next: null, at: 0, err: "", act: false, notes: null, nAt: 0, nErr: "", tap: "", tapAt: 0 }); CAL.busy++; CAL.nBusy++; SM.a.clear(); SM.s.clear(); Object.assign(SM, { open: false, data: null, err: "", at: 0, busy: 0 }); }
+function resetCal(){ Object.assign(CAL, { m: "", sel: "", months: {}, today: "", last: null, next: null, at: 0, err: "", act: false, notes: null, nAt: 0, nErr: "", tap: "", tapAt: 0 }); CAL.busy++; CAL.nBusy++; SM.a.clear(); SM.s.clear(); Object.assign(SM, { open: false, data: null, err: "", at: 0, busy: 0 }); Object.assign(PV, { L: null, err: "", staff: false, at: 0, busy: 0 }); }
 async function loadCal(force){
   if (!user || !_sb) return; if (!CAL.m) { CAL.m = calToday().slice(0, 7); CAL.sel = calToday(); }
   loadNotes(force);
@@ -965,8 +989,8 @@ function dashCounts(){
 /* ---- sheets: log form, account, question ---- */
 let shOpen = "";
 function renderSheet(){
-  if (!UI.acct) PRF = prfNew(); const box = $("#sheet"), k = UI.ask ? "ask" : UI.mark ? "mark" : UI.form ? "form" : UI.note ? "note" : UI.acct ? "acct" : "", was = shOpen, oldB = $(".sh-b"), sc = oldB ? oldB.scrollTop : 0;
-  box.innerHTML = (k ? `<div class="scrim" id="scrim"></div>` : "") + (UI.mark ? markSheet() : UI.form ? formSheet() : UI.note ? noteSheet() : UI.acct ? acctSheet() : "") + (UI.ask ? askBox() : "");
+  if (!UI.acct) PRF = prfNew(); const box = $("#sheet"), k = UI.ask ? "ask" : UI.mark ? "mark" : UI.form ? "form" : UI.pv ? "pv" : UI.note ? "note" : UI.acct ? "acct" : "", was = shOpen, oldB = $(".sh-b"), sc = oldB ? oldB.scrollTop : 0;
+  box.innerHTML = (k ? `<div class="scrim" id="scrim"></div>` : "") + (UI.mark ? markSheet() : UI.form ? formSheet() : UI.pv ? pvSheet() : UI.note ? noteSheet() : UI.acct ? acctSheet() : "") + (UI.ask ? askBox() : "");
   $("#page").inert = $("#nav").inert = !!k; document.body.classList.toggle("has-sheet", !!k); shOpen = k; if (k) { bindSheet(); if (UI.mark) bindMark(); if (was && (was === k || k === "ask" || was === "ask") && $(".sh-b")) $(".sh-b").scrollTop = sc; }
   if (k !== was) { const e = k ? $(k === "ask" ? "#askT" : "#shT") : (UI.from != null && $(`.res[data-i="${UI.from}"]`)) || (UI.tab === "cal" && $("#d-" + CAL.sel)) || $("#hd"); if (e) e.focus({ preventScroll: true }); if (!k) UI.from = null; }
 }
@@ -1047,7 +1071,7 @@ async function saveProfile(){
 function askBox(){ const a = UI.ask; return `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askX"><h2 id="askT" tabindex="-1">${h(a.t)}</h2><p class="sub" id="askX">${h(a.x)}</p><button class="btn full danger" id="askY" style="margin-top:16px">${h(a.yes)}</button><button class="btn pri full" id="askN" style="margin-top:8px">${h(a.no)}</button></div>`; }
 function askOut(){ const u = unsentN(); UI.acct = false; if (!u) return signOut(); UI.ask = { t: "Sign Out Now?", x: `${plural(u, "log")} ${u === 1 ? "hasn't" : "haven't"} been sent. ${u === 1 ? "It stays" : "They stay"} on this phone and ${u === 1 ? "sends" : "send"} after you sign in here again.`, yes: "Sign Out", no: "Stay Signed In", fn: signOut }; renderSheet(); }
 function bindSheet(){
-  const on = (s, fn, ev) => { const e = $(s); if (e) e.addEventListener(ev || "click", fn); }, shut = () => { if (UI.ask) { UI.ask = null; renderSheet(); } else if (UI.mark) { UI.mark = null; renderSheet(); } else if (UI.form) closeForm(); else if (UI.note) closeNote(); else if (PRF.k) { if (PRF.busy) return; const b = PRF.k; PRF = prfNew(); renderSheet(); const e = $(`[data-prf="${b}"]`); if (e) e.focus(); } else { UI.acct = false; renderSheet(); } };
+  const on = (s, fn, ev) => { const e = $(s); if (e) e.addEventListener(ev || "click", fn); }, shut = () => { if (UI.ask) { UI.ask = null; renderSheet(); } else if (UI.mark) { UI.mark = null; renderSheet(); } else if (UI.form) closeForm(); else if (UI.pv) closePv(); else if (UI.note) closeNote(); else if (PRF.k) { if (PRF.busy) return; const b = PRF.k; PRF = prfNew(); renderSheet(); const e = $(`[data-prf="${b}"]`); if (e) e.focus(); } else { UI.acct = false; renderSheet(); } };
   on("#shX", shut); on("#scrim", shut); on("#save", saveLog); on("#lockN", lockNow); on("#askN", shut); on("#askY", () => { const a = UI.ask; UI.ask = null; a.fn(); });
   on("#phIn", takePhoto, "change"); document.querySelectorAll("[data-phx]").forEach(b => b.addEventListener("click", () => { if (UI.form) { UI.form.photos.splice(+b.dataset.phx, 1); UI.form.dirty = true; renderSheet(); } }));
   on("#saveN", saveNote); on("#pGo", saveProfile); document.querySelectorAll("[data-prf]").forEach(b => b.addEventListener("click", () => { PRF = prfNew(b.dataset.prf); if (PRF.k === "name") PRF.v.pN = (access && access.display_name) || ""; renderSheet(); $("#shT").focus({ preventScroll: true }); }));
@@ -1064,7 +1088,7 @@ function bindPage(){
   document.querySelectorAll("[data-eye]").forEach(b => b.addEventListener("click", () => { const i = $("#" + b.dataset.eye), sh = i.type === "password"; i.type = sh ? "text" : "password"; b.textContent = sh ? "Hide" : "Show"; b.setAttribute("aria-pressed", sh); }));
   let t = 0; on("#q", e => { UI.q = e.target.value; clearTimeout(t); t = setTimeout(() => { UI.more = false; if ($("#results")) { $("#results").innerHTML = resultsHtml(); bindResults(); } }, 180); }, "input"); bindResults();
   const goDay = d => { CAL.m = d.slice(0, 7); CAL.sel = d; if (UI.tab === "cal") calGo(d); else goTab("cal"); }; on("#tNext", e => goDay(e.currentTarget.dataset.go)); on("#tLast", e => goDay(e.currentTarget.dataset.go)); on("#wkAll", () => goTab("cal"));
-  document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => goDay(b.dataset.w))); on("#calRe", () => loadCal(true)); on("#mPrev", () => calMonth(-1)); on("#mNext", () => calMonth(1)); on("#mNow", () => calMonth(0)); on("#newN", () => openNote(null)); document.querySelectorAll("#page [data-note]").forEach(b => b.addEventListener("click", () => openNote(b.dataset.note))); document.querySelectorAll("#page [data-dn]").forEach(b => b.addEventListener("click", () => askDelNote(b.dataset.dn))); on("#nRe", () => loadNotes(true)); on("#smRe", () => loadSum(true)); on("#smA", () => { SM.v = "acc"; renderPage(); }); on("#smW", () => { SM.v = "walk"; renderPage(); }); on("#smE", () => { SM.v = "emp"; renderPage(); }); on("#rosRe", refreshRoster); on("#smClr", () => { SM.a.clear(); SM.s.clear(); renderPage(); $("#smD summary").focus({ preventScroll: true }); }); on("#smD", e => { SM.open = e.target.open; }, "toggle");
+  document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => goDay(b.dataset.w))); on("#calRe", () => loadCal(true)); on("#mPrev", () => calMonth(-1)); on("#mNext", () => calMonth(1)); on("#mNow", () => calMonth(0)); on("#newN", () => openNote(null)); document.querySelectorAll("#page [data-note]").forEach(b => b.addEventListener("click", () => openNote(b.dataset.note))); document.querySelectorAll("#page [data-dn]").forEach(b => b.addEventListener("click", () => askDelNote(b.dataset.dn))); on("#nRe", () => loadNotes(true)); on("#smRe", () => loadSum(true)); on("#smA", () => { SM.v = "acc"; renderPage(); }); on("#smW", () => { SM.v = "walk"; renderPage(); }); on("#smE", () => { SM.v = "emp"; renderPage(); }); on("#rosRe", refreshRoster); on("#pvRe", () => loadPv(true)); document.querySelectorAll("[data-pv]").forEach(b => b.addEventListener("click", () => openPv(+b.dataset.pv))); on("#smClr", () => { SM.a.clear(); SM.s.clear(); renderPage(); $("#smD summary").focus({ preventScroll: true }); }); on("#smD", e => { SM.open = e.target.open; }, "toggle");
   document.querySelectorAll("[data-sf]").forEach(e => e.addEventListener("change", () => { SM[e.dataset.sf][e.checked ? "add" : "delete"](e.value); renderPage(); })); document.querySelectorAll("[data-sx]").forEach(b => b.addEventListener("click", () => { SM[b.dataset.sx].delete(b.dataset.v); renderPage(); })); on("#smP", e => { SM.per = +e.target.value; renderPage(); }, "change"); on("#unplan", () => planDay(false));
   document.querySelectorAll(".day[data-d]").forEach(b => b.addEventListener("click", e => tapDay(b.dataset.d, e.detail === 0))); on(".cal table", calKey, "keydown");
   document.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
@@ -1168,7 +1192,7 @@ async function signOut(){
   UI = newUI("auth"); DRAFT = NDRAFT = null; resetCal(); needPw = false;
   render();
 }
-function lockNow(){ if (!inApp()) return; keepDraft(); keepNote(); R = null; D = null; needPw = true; UI.err = ""; UI.q = ""; UI.view = "locked"; render(); }
+function lockNow(){ if (!inApp()) return; keepDraft(); keepNote(); UI.pv = null; R = null; D = null; needPw = true; UI.err = ""; UI.q = ""; UI.view = "locked"; render(); }
 
 /* ---- timers / connectivity ---- */
 function tick(){
@@ -1184,7 +1208,7 @@ function tick(){
   $("#pills").innerHTML = pills(); if (UI.tab === "cal" && !CAL.act && Date.now() - CAL.at > 600000) loadCal(true);
 }
 ["pointerdown","keydown","touchstart","input"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
-addEventListener("online", () => { online = true; patch(); flushQueue(); if (inApp()) { loadCal(); if (UI.tab === "dash") loadSum(); } });
+addEventListener("online", () => { online = true; patch(); flushQueue(); if (inApp()) { loadCal(); if (UI.tab === "dash") loadSum(); if (UI.tab === "logs") loadPv(); } });
 addEventListener("offline", () => { online = false; patch(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
@@ -1193,7 +1217,7 @@ document.addEventListener("visibilitychange", () => {
 });
 async function init(){
   $("#nojs").hidden = true; $("#nojs").style.display = "none"; $("#app").hidden = false;
-  FWG.init({ active: () => UI.view === "main", who: () => (access && access.display_name) || (user && user.email), say: toast });
+  FWG.init({ active: () => UI.view === "main" || !!UI.pv, who: () => (access && access.display_name) || (user && user.email), say: toast });
   $("#nav > div").innerHTML = TABS.map(([k, l, i]) => `<button data-t="${k}">${IC[i]}<span>${l}</span>${k === "logs" ? `<span class="bdg" aria-hidden="true" hidden></span>` : ""}</button>`).join(""); document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => goTab(b.dataset.t))); addEventListener("resize", () => { if (inApp() && UI.tab === "cal") renderPage(); });
   addEventListener("keydown", e => { if (e.key === "Escape" && shOpen) $("#scrim").click(); });
   if (window.visualViewport) { const kb = () => { const v = visualViewport, k = innerHeight - v.height - v.offsetTop; document.documentElement.style.setProperty("--kb", (v.scale < 1.05 && k > 80 ? Math.round(k) : 0) + "px"); }; visualViewport.addEventListener("resize", kb); visualViewport.addEventListener("scroll", kb); }   // keep Save above the keyboard
