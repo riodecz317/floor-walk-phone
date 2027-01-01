@@ -121,6 +121,26 @@ label.phb{ cursor:pointer; } .phb:focus-within{ outline:2px solid var(--accent);
 .fd summary{ min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:600; color:var(--accent); cursor:pointer; } .fd summary::after{ content:""; width:7px; height:7px; margin:0 4px 3px auto; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); } .fd[open] summary::after{ transform:rotate(225deg); margin-bottom:-3px; } .fd summary::-webkit-details-marker{ display:none; }
 .fd fieldset{ min-width:0; min-inline-size:0; } .fd label > span{ min-width:0; overflow-wrap:anywhere; } .fd:not([open]) fieldset{ display:none; }
 .chs{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; } .chp{ display:inline-flex; align-items:center; gap:8px; min-height:44px; max-width:100%; padding:4px 12px; border:0; border-radius:14px; background:var(--accent-t); color:var(--ink); font-size:13px; text-align:left; cursor:pointer; } .chp b{ font-size:16px; font-weight:600; }
+/* round 41: cloud phone v2. Floating Notch menu (option A of .claude/standards/menu-buttons.md) over the v1 tab bar. The circle uses this app's slate accent. */
+#nav{ left:12px; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); width:auto; max-width:440px; height:68px; margin:0 auto; padding:0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+#nav > div{ height:100%; max-width:none; margin:0; padding:0 8px; }
+#nav button{ z-index:2; min-width:0; min-height:0; height:68px; padding:0; gap:4px; border-radius:14px; font-weight:400; line-height:16px; -webkit-tap-highlight-color:transparent; }
+#nav button:hover{ color:var(--ink); } #nav button:focus-visible{ outline-offset:-4px; } #nav button > span:not(.bdg){ white-space:nowrap; }
+#nav [aria-current]{ color:var(--ink); font-weight:600; }
+#nav button svg{ width:20px; height:20px; padding:0; border-radius:0; background:none; stroke-width:1.5; }
+#nav [aria-current] svg{ background:none; stroke-width:1.5; } #nav .mb-in svg{ color:#fff; stroke-width:1.5; transform:translateY(-24px) scale(1.2); }
+#nav [aria-current]::before{ content:""; position:absolute; left:50%; top:-25px; width:50px; height:50px; margin-left:-25px; border-radius:50%; }
+#nav .bdg{ top:6px; z-index:1; font-weight:600; } #nav .mb-in .bdg{ transform:translate(6px,-28px); }
+#nav::before{ content:""; position:absolute; inset:0; border-radius:18px; box-shadow:0 4px 12px rgba(31,42,55,.16); pointer-events:none; }
+#nav .mb-bg{ position:absolute; inset:0; overflow:hidden; border-radius:18px; pointer-events:none; } #nav .mb-bg svg{ position:absolute; left:0; top:0; width:1200px; height:68px; padding:0; border-radius:0; will-change:transform; } #nav .mb-bg path{ fill:#fff; stroke:none; }
+#nav .mb-dot{ position:absolute; z-index:1; top:-25px; left:-25px; width:50px; height:50px; pointer-events:none; will-change:transform; } #nav .mb-dot[hidden]{ display:none; } #nav .mb-dot i{ display:block; height:100%; border-radius:50%; background:var(--accent); box-shadow:0 0 0 6px var(--bg); }
+/* leaving: the icon sinks back at once; arriving: it rises as the circle reaches it (--mb-at comes from the slide) */
+#nav button svg,#nav .bdg{ transition:transform .2s cubic-bezier(.3,0,.2,1), color .1s; } #nav .mb-in svg,#nav .mb-in .bdg{ transition:transform .3s cubic-bezier(.2,1.25,.4,1) var(--mb-at,0ms), color .08s var(--mb-at,0ms); }
+#nav.mb-snap svg,#nav.mb-snap .bdg{ transition:none !important; }
+.has-nav .wrap{ padding-bottom:calc(112px + max(12px,env(safe-area-inset-bottom))); } .has-nav .toast{ bottom:calc(102px + max(12px,env(safe-area-inset-bottom))); } .has-sheet .toast{ bottom:calc(96px + env(safe-area-inset-bottom)); }
+@media (min-width:900px){ #nav{ bottom:16px; } .has-nav .wrap{ padding-bottom:128px; } .has-nav .toast{ bottom:118px; } .has-sheet .toast{ bottom:96px; } }
+@media (max-width:359px){ #nav{ left:8px; right:8px; } #nav > div{ padding:0 4px; } }
+@media (forced-colors:active){ #nav [aria-current]{ outline:2px solid Highlight; outline-offset:-4px; } }
 /* round 15: copy, print and screen guard (src/guard.js) */
 .seg{ display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border-radius:14px; background:#E6EBF2; margin-bottom:12px; } .seg button{ min-height:44px; border:0; border-radius:11px; background:transparent; color:var(--ink2); font-size:14px; font-weight:600; cursor:pointer; } .seg [aria-pressed=true]{ background:#fff; color:var(--accent); }
 .bars{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:10px; } .bars li{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; font-size:14px; } .bars b{ font-weight:600; font-variant-numeric:tabular-nums; } .bars i{ grid-column:1 / -1; height:6px; border-radius:3px; background:var(--soft); overflow:hidden; } .bars i::before{ content:""; display:block; height:100%; width:var(--w); border-radius:3px; background:var(--accent); } .dh{ display:flex; gap:12px; align-items:baseline; } .dh h2{ flex:1; margin:0; } .dh b{ font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; } .tl.st{ cursor:default; } .pmenu .btn{ justify-content:flex-start; margin-top:8px; }
@@ -680,6 +700,48 @@ async function flushQueue(){
   if (ok) { patch(); toast(`${plural(ok, "log")} sent`); }
 }
 
+/* Cloud phone v2 (round 41): Floating Notch menu, option A of .claude/standards/menu-buttons.md. Copied from its reference page.
+   Draws the bar with its notch and slides the notch to the selected button. Shape idea: "Modern Floating Navbar" UI kit by Saad Shaikh (Figma Community). */
+function notchBar(nav){
+  const R = 31, FILLET = 14, HALF = 600, W0 = 17, Z = .86, MS = 460, NS = "http:\/\/www.w3.org/2000/svg";   /* W0, Z: spring speed and damping */
+  const bg = document.createElement("span"), svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"), dot = document.createElement("span"), ball = document.createElement("i");
+  const dx = Math.sqrt((R + FILLET) ** 2 - FILLET ** 2), k = R / (R + FILLET), still = matchMedia("(prefers-reduced-motion:reduce)");
+  /* One wide strip with the notch in its middle. Only its position changes, so nothing is redrawn while it moves; .mb-bg clips it to the bar. */
+  path.setAttribute("d", `M0 0H${HALF - dx}A${FILLET} ${FILLET} 0 0 1 ${HALF - dx * k} ${FILLET * k}A${R} ${R} 0 0 0 ${HALF + dx * k} ${FILLET * k}A${FILLET} ${FILLET} 0 0 1 ${HALF + dx} 0H${HALF * 2}V68H0Z`);
+  svg.setAttribute("viewBox", `0 0 ${HALF * 2} 68`); svg.append(path); bg.append(svg); dot.append(ball);
+  bg.className = "mb-bg"; dot.className = "mb-dot"; bg.setAttribute("aria-hidden", "true"); dot.setAttribute("aria-hidden", "true"); dot.hidden = true; nav.prepend(bg, dot);
+  let x = null, move = null;   /* x: where the circle rests; move: the slide in progress */
+  const at = v => `translate3d(${v}px,0,0)`;
+  function spring(from, to, v0){   /* position and speed (px per second) after t seconds */
+    const d = from - to, wd = W0 * Math.sqrt(1 - Z * Z), b = (v0 + Z * W0 * d) / wd;
+    return t => { const e = Math.exp(-Z * W0 * t), c = Math.cos(wd * t), s = Math.sin(wd * t); return { x: to + e * (d * c + b * s), v: e * ((b * wd - Z * W0 * d) * c - (d * wd + Z * W0 * b) * s) }; };
+  }
+  function now(){ return move ? move.f(Math.min(MS, move.a[0].currentTime || 0) / 1000) : { x, v: 0 }; }
+  function stop(){ if (move) move.a.forEach(a => a.cancel()); move = null; }
+  function rest(v){ stop(); x = v; dot.hidden = v === null; svg.style.transform = at((v === null ? -100 : v) - HALF); dot.style.transform = at(v || 0); }
+  /* .mb-in lifts the icon. It is set here, after the delay, because reading positions would start the change too early. */
+  function lift(b, ms, snap){ if (snap) nav.classList.add("mb-snap"); nav.querySelectorAll(".mb-in").forEach(o => { if (o !== b) o.classList.remove("mb-in"); }); if (b) { b.style.setProperty("--mb-at", ms + "ms"); b.classList.add("mb-in"); } if (snap) { nav.getBoundingClientRect(); nav.querySelectorAll("button svg").forEach(s => getComputedStyle(s).transform); nav.classList.remove("mb-snap"); } }
+  function sync(animate = true){
+    const w = nav.clientWidth, on = nav.querySelector("[aria-current]"); if (!w) return;   /* hidden: the ResizeObserver calls again when shown */
+    if (!on) { lift(null); return rest(null); }
+    const n = nav.getBoundingClientRect(), r = on.getBoundingClientRect(), to = r.left - n.left + r.width / 2;
+    if (x !== null && Math.abs(to - x) < .5) { if (!on.classList.contains("mb-in")) lift(on, 0, true); return; }   /* already there or on its way: a repeated call never restarts the slide */
+    const from = now();
+    if (!animate || from.x === null || still.matches) { lift(on, 0, true); return rest(to); }
+    const f = spring(from.x, to, from.v), P = [...Array(29)].map((_, i) => f(i / 28 * MS / 1000)); P[28] = { x: to, v: 0 };
+    let hit = 0; while (hit < 28 && Math.abs(P[hit].x - to) > 26) hit++;
+    lift(on, Math.round(hit / 28 * MS));   /* the icon rises as the circle reaches it, near or far */
+    rest(to);
+    const o = { duration: MS, easing: "linear" }, a = [svg.animate(P.map(p => ({ transform: at(p.x - HALF) })), o), dot.animate(P.map(p => ({ transform: at(p.x) })), o),
+      ball.animate(P.map(p => { const s = Math.min(.1, Math.abs(p.v) / 22000); return { transform: `scale(${1 + s},${1 - s})` }; }), o)];   /* a slight stretch with speed */
+    const m = move = { f, a }; a[0].onfinish = () => { if (move === m) move = null; };
+  }
+  /* A resize snaps, except during a slide: a page that gains or loses its scrollbar must not cut the slide short. */
+  new ResizeObserver(() => sync(!!move)).observe(nav); sync(false);
+  return { sync };
+}
+let NAVBAR = null;
+
 /* ---- screens (round 19) ----
    #page holds the current screen, #sheet the log form or account panel, #nav the tab bar. Background events (signal, sync, polling)
    only call patch(), so they never rebuild a form or a field someone is typing in. */
@@ -707,6 +769,7 @@ function paintNav(){
   const n = unsentN(); $("#nav").hidden = !inApp(); document.body.classList.toggle("has-nav", inApp());
   document.querySelectorAll("#nav button").forEach(b => { const t = b.dataset.t, on = UI.tab === t; if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     if (t === "logs") { b.querySelector(".bdg").textContent = n || ""; b.querySelector(".bdg").hidden = !n; b.setAttribute("aria-label", n ? `Logs, ${n} Waiting to Send` : "Logs"); } });
+  if (!NAVBAR) NAVBAR = notchBar($("#nav")); NAVBAR.sync();
 }
 function goTab(t){ if (UI.tab === t) return scrollTo(0, 0); UI.tab = t; UI.delArm = null; CAL.tap = ""; if (t !== "find") arm(); renderPage(); if (t === "cal") loadCal(); if (t === "notes") loadNotes(); if (t === "dash") loadSum(); if (t === "logs") loadPv(); }
 /* phone Back: closes what is open, then returns to Find, before it leaves the page. Nothing about a person goes in the history. */
