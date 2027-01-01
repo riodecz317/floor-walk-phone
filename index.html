@@ -829,8 +829,8 @@ function netErrScreen(){
    the sign-in still holds. Off until the officer turns it on with the password; the password is needed again after 12 hours and at every sign-in.
    It guards the screen, as the password lock does. The phone may offer its own passcode instead of a face or fingerprint; a page can't prevent that. */
 const BIO_MS = 12 * 3600000, bkey = () => `fwc.${user ? user.id : "anon"}.bio`;
-let BIO = null, bioCan = false, pwAt = 0;   // BIO: this officer's setup on this phone { id, pub, alg, pwAt }; pwAt: last password entered since the page opened
-(async () => { try { bioCan = !!(isSecureContext && location.hostname && window.PublicKeyCredential && crypto.subtle && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ bioCan = false; } if (bioCan && UI.view === "locked" && !UI.busy && !($("#lkPw") && $("#lkPw").value)) renderPage(); })();
+let BIO = null, bioCan = false, pwAt = 0, bioAC = null, bioEnd = 0;   // BIO: this officer's setup on this phone { id, pub, alg, pwAt }; pwAt: last password entered since the page opened
+const bioCheck = (async () => { try { bioCan = !!(isSecureContext && location.hostname && window.PublicKeyCredential && crypto.subtle && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ bioCan = false; } if (bioCan && UI.view === "locked" && !UI.busy && !($("#lkPw") && $("#lkPw").value)) renderPage(); })();
 async function bioLoad(){ BIO = null; if (!user) return; const id = user.id; try { const r = await keyOp("readonly", s => s.get(bkey())); if (user && user.id === id) BIO = r || null; } catch(e){} }
 const bioFresh = () => { const t = BIO ? Date.now() - BIO.pwAt : -1; return t > -3e5 && t < BIO_MS; };   // a clock set back doesn't stretch the 12 hours
 const bioOn = () => bioCan && !!BIO;
@@ -844,18 +844,32 @@ async function bioProof(clientData, authData, type, challenge){   // right page,
   if (c.type !== type || c.challenge !== b64u(challenge) || c.origin !== location.origin) throw new Error("wrong request");
   if (!same(a.slice(0, 32), await sha(te.encode(location.hostname))) || (a[32] & 5) !== 5) throw new Error("not verified");
 }
-async function bioAsk(rec){
-  const challenge = FWC.rnd(32), c = await navigator.credentials.get({ publicKey: { challenge, timeout: 60000, userVerification: "required", allowCredentials: [{ type: "public-key", id: rec.id, transports: ["internal"] }] } });
+async function bioAsk(rec, signal){
+  const challenge = FWC.rnd(32), c = await navigator.credentials.get({ signal, publicKey: { challenge, timeout: 60000, userVerification: "required", allowCredentials: [{ type: "public-key", id: rec.id, transports: ["internal"] }] } });
   const r = c.response; await bioProof(r.clientDataJSON, r.authenticatorData, "webauthn.get", challenge);
   const ec = rec.alg === -7, k = await crypto.subtle.importKey("spki", rec.pub, ec ? { name: "ECDSA", namedCurve: "P-256" } : { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const a = new Uint8Array(r.authenticatorData), h1 = await sha(r.clientDataJSON), msg = new Uint8Array(a.length + 32); msg.set(a); msg.set(h1, a.length); const sig = new Uint8Array(r.signature);
   if (!await crypto.subtle.verify(ec ? { name: "ECDSA", hash: "SHA-256" } : "RSASSA-PKCS1-v1_5", k, ec ? rawSig(sig) : sig, msg)) throw new Error("signature");
 }
-async function unlockBio(){
+/* round 46: asked by itself when the officer comes back to a locked app, without a tap. Some browsers refuse that, and a request can hang, so the
+   automatic try is silent and leaves the buttons working; a tap on a button or anywhere on the lock screen starts a fresh one. Never right after Lock Now. */
+function bioStop(){ if (bioAC) { const a = bioAC; bioAC = null; try { a.abort(); } catch(e){} } }
+async function bioAuto(){
+  await bioCheck; await new Promise(r => setTimeout(r, 250));   // let the page get the focus back first
+  if (bioAC || UI.busy || UI.pw || UI.view !== "locked" || !needPw || !online || !bioOn() || !bioFresh() || document.hidden || !document.hasFocus() || Date.now() - bioEnd < 3000) return;
+  return unlockBio(true);
+}
+async function unlockBio(auto){
+  auto = auto === true;
   if (UI.busy || !needPw || !bioOn()) return; const who = user.id, rec = BIO; UI.err = "";
   if (!bioFresh()) { renderPage(); return; } if (!online) { UI.err = "Connect to the internet to unlock."; renderPage(); return; }
-  UI.busy = true; const ask = bioAsk(rec); renderPage(); let usePw = false;   // asked first: the phone only allows it straight from the tap
-  try { await ask; } catch(e){ UI.err = "Your face or fingerprint wasn't confirmed. Try again, or use your password."; }
+  bioStop(); const ac = bioAC = new AbortController(), ask = bioAsk(rec, ac.signal); let usePw = false, no = false;   // asked first: some phones only allow it straight from a tap
+  if (!auto) { UI.busy = true; renderPage(); }
+  try { await ask; } catch(e){ no = true; }
+  if (bioAC !== ac) return; bioAC = null; bioEnd = Date.now();   // replaced by a newer try, or the password was chosen
+  if (!user || user.id !== who || !needPw) { UI.busy = false; return; }
+  if (no) { if (auto) return; UI.err = "Your face or fingerprint wasn't confirmed. Try again, or use your password."; }
+  else if (auto) { UI.busy = true; renderPage(); }
   if (!UI.err) { let e = null; try { const r = await _sb.auth.getUser(); e = r.error || (!r.data || !r.data.user || r.data.user.id !== who ? { status: 401 } : null); } catch(x){ e = x; }
     if (e) { usePw = e.status >= 400 && e.status < 500; UI.err = usePw ? "Your sign-in has ended. Enter your password." : "The server didn't answer. Try again when the signal is better."; } }
   UI.busy = false; if (!user || user.id !== who || !needPw) return;
@@ -885,7 +899,7 @@ async function bioOff(){ const k = bkey(); try { await keyOp("readwrite", s => s
 function bioSheet(){
   const p = PRF, ready = bioReady();
   return `<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-h"><button class="lnk" id="shX">Back</button><h2 id="shT" tabindex="-1">Face or Fingerprint</h2><span></span></div><div class="sh-b">
-    <p class="sub">Unlock this app the way you unlock your phone. Your face or fingerprint stays on the phone: the app never sees it.</p><p class="sub" style="margin-top:8px">You still need your password when you sign in, and once every 12 hours.</p>
+    <p class="sub">Unlock this app the way you unlock your phone. Your face or fingerprint stays on the phone: the app never sees it.</p><p class="sub" style="margin-top:8px">When you come back to the locked app, your phone asks by itself. You still need your password when you sign in, and once every 12 hours.</p>
     <div class="msg warn">Anyone who can unlock this phone, with its passcode or with a face or fingerprint saved on it, can unlock this app too. Turn this on only on your own phone.</div>
     ${ready ? "" : `<label class="f" for="p0">Current Password</label><div class="pw"><input id="p0" data-p="p0" type="password" autocomplete="current-password" value="${h(p.v.p0 || "")}" ${p.at === "p0" ? `aria-invalid="true" aria-describedby="pErr"` : ""}><button type="button" class="eye" data-see="p0" aria-pressed="false">Show</button></div>`}</div>
     <div class="sh-f">${p.err ? `<div class="msg bad" id="pErr" role="alert" style="margin:0 0 10px">${h(p.err)}</div>` : ""}<button class="btn pri full" id="pGo" ${p.busy ? "disabled" : ""}>${IC.finger}<span>${p.busy ? "Please wait…" : ready ? "Turn On" : "Continue"}</span></button></div></section>`;
@@ -1227,7 +1241,7 @@ function bindSheet(){
 }
 function bindPage(){
   const on = (s, fn, ev) => { const e = $("#page " + s); if (e) e.addEventListener(ev || "click", fn); }, enter = fn => e => { if (e.key === "Enter") fn(); };
-  on("#go", doAuth); on("#pw", enter(doAuth), "keydown"); on("#em", e => { UI.em = e.target.value; }, "input"); on("#resume", unlock); on("#bioGo", unlockBio); on("#bioPw", () => { UI.pw = true; UI.err = ""; renderPage(); $("#lkPw").focus(); }); on("#lkPw", enter(unlock), "keydown");
+  on("#go", doAuth); on("#pw", enter(doAuth), "keydown"); on("#em", e => { UI.em = e.target.value; }, "input"); on("#resume", unlock); on("#bioGo", unlockBio); on("#bioPw", () => { bioStop(); UI.pw = true; UI.err = ""; renderPage(); $("#lkPw").focus(); }); on("#lkPw", enter(unlock), "keydown");
   on("#recheck", afterSignIn); on("#out", askOut); on("#acct", () => { UI.acct = true; arm(); renderSheet(); }); on("#retry", flushQueue);
   document.querySelectorAll("[data-eye]").forEach(b => b.addEventListener("click", () => { const i = $("#" + b.dataset.eye), sh = i.type === "password"; i.type = sh ? "text" : "password"; b.textContent = sh ? "Hide" : "Show"; b.setAttribute("aria-pressed", sh); }));
   let t = 0; on("#q", e => { UI.q = e.target.value; clearTimeout(t); t = setTimeout(() => { UI.more = false; if ($("#results")) { $("#results").innerHTML = resultsHtml(); bindResults(); } }, 180); }, "input"); bindResults();
@@ -1316,7 +1330,7 @@ async function loadSession(){
   const was = UI.view; if (was !== "boot") { keepDraft(); keepNote(); } UI.view = "boot"; UI.err = ""; UI.loadErr = false; render();
   await refreshSession();
   if (!user) { UI.view = "auth"; return render(); }
-  await loadQueue(); phSweep(); await bioLoad();
+  bioStop(); await loadQueue(); phSweep(); await bioLoad();
   if (needPw) { UI.view = "locked"; render(); flushQueue(); return; }   // logs still go out while locked; the roster stays closed
   let acc = await checkAccess(); if (acc && !acc.failed && !accessOn(acc)) { await loadSch(); if (SCH) acc = await checkAccess(); }   // a plan that is due starts now
   const show = () => { UI.view = "main"; if (was !== "main" && was !== "ended") UI.tab = "find"; lastTouch = Date.now(); warnAt = 0; restoreDraft(); restoreNote(); render(); loadCal(true); };
@@ -1333,11 +1347,11 @@ async function signOut(){
   if (_signing) await _signing.catch(() => {});
   if (user && online) await logEvent("Signed Out on Phone");
   try { await _sb.auth.signOut(); } catch(e){}
-  wipeCache(); R = null; D = null; session = null; user = null; access = null; BIO = null; pwAt = 0; LOGS = []; PHM.clear();
+  wipeCache(); R = null; D = null; session = null; user = null; access = null; BIO = null; pwAt = 0; bioStop(); LOGS = []; PHM.clear();
   UI = newUI("auth"); DRAFT = NDRAFT = null; resetCal(); needPw = false;
   render();
 }
-function lockNow(){ if (!inApp()) return; keepDraft(); keepNote(); UI.pv = null; R = null; D = null; needPw = true; UI.err = ""; UI.q = ""; UI.pw = false; UI.view = "locked"; render(); }
+function lockNow(){ if (!inApp()) return; bioStop(); keepDraft(); keepNote(); UI.pv = null; R = null; D = null; needPw = true; UI.err = ""; UI.q = ""; UI.pw = false; UI.view = "locked"; render(); }
 
 /* ---- timers / connectivity ---- */
 function tick(){
@@ -1357,9 +1371,9 @@ addEventListener("online", () => { online = true; patch(); flushQueue(); if (inA
 addEventListener("offline", () => { online = false; patch(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (inApp() && hiddenAt && Date.now() - hiddenAt > AWAY_MS) lockNow();
-  else tick();
+  else { if (inApp() && hiddenAt && Date.now() - hiddenAt > AWAY_MS) lockNow(); else tick(); bioAuto(); }
 });
+document.addEventListener("click", e => { if (UI.view === "locked" && !UI.pw && !UI.busy && bioOn() && bioFresh() && !e.target.closest("button,input,a,label")) unlockBio(); });   // a tap anywhere on the lock screen
 async function init(){
   $("#nojs").hidden = true; $("#nojs").style.display = "none"; $("#app").hidden = false;
   FWG.init({ active: () => UI.view === "main" || !!UI.pv, who: () => (access && access.display_name) || (user && user.email), say: toast });
@@ -1368,7 +1382,7 @@ async function init(){
   if (window.visualViewport) { const kb = () => { const v = visualViewport, k = innerHeight - v.height - v.offsetTop; document.documentElement.style.setProperty("--kb", (v.scale < 1.05 && k > 80 ? Math.round(k) : 0) + "px"); }; visualViewport.addEventListener("resize", kb); visualViewport.addEventListener("scroll", kb); }   // keep Save above the keyboard
   initSB();
   if (!_sb) { UI.view = "auth"; UI.err = "The sign-in library didn't load. Ask for the current link."; render(); return; }
-  sweepExpired(); needPw = true; await afterSignIn(); if (!user) needPw = false;   // reopening the page doesn't skip the lock
+  sweepExpired(); needPw = true; await afterSignIn(); if (!user) needPw = false; else bioAuto();   // reopening the page doesn't skip the lock
   setInterval(tick, 15000);
 }
 window.FW_READY = () => true;   // start-up probe marker
