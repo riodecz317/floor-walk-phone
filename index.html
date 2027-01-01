@@ -618,12 +618,12 @@ function setExp(){ const m = Math.min(_rexp || Infinity, accessMs(access)); _exp
 function endAccess(){
   keepDraft(); wipeCache(); R = null; D = null; _exp = _rexp = 0; UI.q = "";
   if (needPw) { if (UI.view !== "locked") { UI.view = "locked"; render(); } return; }   // a locked phone stays locked: Logs and Calendar need the password too
-  UI.view = "ended"; render();
+  UI.view = "ended"; render(); loadSch();
 }
 async function logEvent(ev){ try { await _sb.rpc("fw_log_event", { p_event: ev, p_count: null }); } catch(e){} }
 async function pollAccess(){   // about once a minute: an admin can end or extend the time during the walk
   if (!online || !user || _signing || !["main", "locked", "ended"].includes(UI.view) || Date.now() - lastPoll < 55000) return;
-  lastPoll = Date.now(); const id = user.id;
+  lastPoll = Date.now(); const id = user.id; if (UI.view === "ended") await loadSch();
   try { const { data, error } = await _sb.from("fw_access").select("display_name,is_admin,active,access_until").eq("user_id", id).maybeSingle();
     if (error || !user || user.id !== id || !["main", "locked", "ended"].includes(UI.view)) return;
     if (UI.view === "ended") { if (data && data.active && accessOn(data)) { await afterSignIn(); if (UI.view === "main") toast("Your access time has started"); } return; }
@@ -844,10 +844,19 @@ function appScreen(){
     <div class="sub">${h([UI.view === "main" ? walkLabel : "", myName()].filter(Boolean).join(" · "))}</div><div id="ban">${banner()}</div>`);
   return head + (UI.tab === "cal" ? calView() : UI.tab === "notes" ? notesView() : UI.tab === "logs" ? logsView() : UI.tab === "dash" ? dashView() : UI.view === "ended" ? endedView() : findView());
 }
+/* round 40: when this person's access is planned, and whether the roster may be opened now. Asking also starts access that is due */
+let SCH = null;
+async function loadSch(){ if (!_sb || !online || !user) return; const id = user.id, was = JSON.stringify(SCH); let d = null; try { const r = await _sb.rpc("fw_my_schedule"); if (r.error || !r.data || !r.data.text) { if (!r.error || !/PGRST202/.test(r.error.code || "")) return; } else d = r.data; } catch(e){ return; } if (!user || user.id !== id) return; SCH = d; if (JSON.stringify(d) !== was && UI.view === "ended" && UI.tab === "find") renderPage(); }
+const mnlTime = iso => new Date(iso).toLocaleString("en-US", { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function endedWhy(){
+  const n = SCH && SCH.next; if (n && Date.parse(n.ends_at) > Date.now()) return ["Your Access Is Scheduled", `It starts <b>${h(mnlTime(n.starts_at))}</b> and ends ${h(mnlTime(n.ends_at))}, Manila time. The roster opens here by itself, usually within a minute.`];
+  if (SCH && !SCH.open) return ["Roster Access Is Closed Now", `It can be opened only at these times: ${h(SCH.text)}, Manila time. Your admin starts your access.`];
+  return ["Your Access Time Is Off", "Ask an admin to start it when you're ready to walk. The roster opens here by itself, usually within a minute."];
+}
 function endedView(){
   const u = unsentN();
-  return `<div class="two"><div class="card hero"><div class="bub" aria-hidden="true">${IC.clock}</div><h2>Your Access Time Is Off</h2>
-     <p class="sub">Ask an admin to start it when you're ready to walk. The roster opens here by itself, usually within a minute.</p>
+  return `<div class="two"><div class="card hero"><div class="bub" aria-hidden="true">${IC.clock}</div><h2 id="enT">${endedWhy()[0]}</h2>
+     <p class="sub" id="enS">${endedWhy()[1]}</p>
      ${DRAFT ? `<div class="msg info">You have an unfinished log. It opens again when your access time restarts.</div>` : ""}
      ${u ? `<div class="msg warn">${plural(u, "log")} still waiting to send. Keep this page open and online until ${u === 1 ? "it's" : "they're"} sent.</div>` : LOGS.length ? `<div class="msg ok">All your logs have been sent.</div>` : ""}
      ${twoBtns("Check Again")}</div><div>${tilesHtml()}${weekHtml()}</div></div>`;
@@ -1237,7 +1246,8 @@ async function loadSession(){
   if (!user) { UI.view = "auth"; return render(); }
   await loadQueue(); phSweep();
   if (needPw) { UI.view = "locked"; render(); flushQueue(); return; }   // logs still go out while locked; the roster stays closed
-  const acc = await checkAccess(), show = () => { UI.view = "main"; if (was !== "main" && was !== "ended") UI.tab = "find"; lastTouch = Date.now(); warnAt = 0; restoreDraft(); restoreNote(); render(); loadCal(true); };
+  let acc = await checkAccess(); if (acc && !acc.failed && !accessOn(acc)) { await loadSch(); if (SCH) acc = await checkAccess(); }   // a plan that is due starts now
+  const show = () => { UI.view = "main"; if (was !== "main" && was !== "ended") UI.tab = "find"; lastTouch = Date.now(); warnAt = 0; restoreDraft(); restoreNote(); render(); loadCal(true); };
   if (!acc) { UI.view = "noaccess"; return render(); }
   if (acc.failed) { if (await cacheLoadRoster()) { show(); return; } UI.view = "neterr"; return render(); }   // the stored copy ends with the access time it was given
   if (!accessOn(acc)) { if (was !== "main" && was !== "ended") UI.tab = "find"; endAccess(); restoreNote(); render(); flushQueue(); loadCal(true); return; }
